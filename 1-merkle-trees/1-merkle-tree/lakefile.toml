@@ -7,6 +7,9 @@ moreLeanArgs = ["-DwarningAsError=true"]
 name = "Spec"
 
 [[lean_lib]]
+name = "Construction"
+
+[[lean_lib]]
 name = "Proofs"
 
 [[lean_lib]]

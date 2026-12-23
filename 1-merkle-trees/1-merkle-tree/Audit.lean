@@ -1,20 +1,26 @@
 /-
-  MECHANICAL AUDIT CHECK
+  4. AUDIT (Mechanical contract & axiom lock)
 
-  Verifies that `Proofs.merkleContract` satisfies `Spec.MerkleContract` using
-  only Lean's standard foundational axioms (no `sorryAx`, no custom `axiom`s,
-  no `Lean.ofReduceBool`), and runs an executable sanity check on a toy hash.
+  Verifies that `Proofs.merkleSecure` proves `Spec.CorrectAndSecure` for
+  `Construction.merkleScheme` using only Lean's standard foundational axioms
+  (no `sorryAx`, no custom `axiom`s, no `Lean.ofReduceBool`), and runs an
+  executable sanity check on a toy hash.
 -/
 
 import Spec
+import Construction
 import Proofs
 
 namespace Merkle.Audit
 
-/-- Confirm `Proofs.merkleContract` has the exact contracted type from `Spec.lean`. -/
+open Merkle.Spec
+open Merkle.Construction
+
+/-- Confirm `Proofs.merkleSecure` satisfies the exact spec for `Construction.merkleScheme`. -/
 def verified {α Digest : Type} [DecidableEq Digest]
-    (H : HashInput α Digest → Digest) : MerkleContract H :=
-  Merkle.Proofs.merkleContract H
+    (H : HashInput α Digest → Digest) :
+    CorrectAndSecure H (merkleScheme H) :=
+  Merkle.Proofs.merkleSecure H
 
 /-- info: 'Merkle.Audit.verified' depends on axioms: [propext, Classical.choice] -/
 #guard_msgs in
@@ -33,7 +39,7 @@ private def treeB : MerkleTree Nat :=
   .node (.leaf 17) (.leaf 2)
 
 private def demoCollision : Collision toyHash :=
-  (verified toyHash).whole_tree_binding treeA treeB (by decide) (by decide)
+  (verified toyHash).commitment_binding treeA treeB (by decide) (by decide)
 
 #guard demoCollision.x = .leaf 1
 #guard demoCollision.y = .leaf 17

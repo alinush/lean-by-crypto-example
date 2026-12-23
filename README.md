@@ -30,11 +30,12 @@ Or specify a blog and example directly (by number or directory name):
 ## Layout
 
 Examples are organized as `<blog-num>-<blog-title>/<example-num>-<example-title>/`.
-Each example separates the trusted specification from the proofs:
+Each example splits into four clean files:
 
-- `Spec.lean` — The audit surface: scheme types, algorithms and a `structure` contract stating every correctness and security claim (zero tactics).
-- `Proofs.lean` — Helper lemmas and proofs inhabiting the contract (machine-checked by Lean; no human audit required).
-- `Audit.lean` — Type-checks the contract implementation, locks the allowed axioms with `#guard_msgs` + `#print axioms` (rejecting `sorryAx` or custom axioms), and runs executable sanity checks.
+- `Spec.lean` — Abstract primitive interface, correctness and security definitions (zero construction details, zero tactics).
+- `Construction.lean` — Concrete cryptosystem implementing the interface from `Spec.lean` (zero tactics).
+- `Proofs.lean` — Proofs that `Construction.lean` satisfies `Spec.lean` (machine-checked by Lean; no human audit required).
+- `Audit.lean` — Type-checks that `Proofs` satisfies `Spec` for `Construction`, locks allowed axioms with `#guard_msgs` + `#print axioms` (rejecting `sorryAx` or custom axioms), and runs executable sanity checks.
 
 Current examples:
 

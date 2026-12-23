@@ -1,164 +1,105 @@
 /-
-  TRUSTED AUDIT SURFACE (Specification + Security Contract)
+  1. SPEC (Trusted audit surface: abstract interface, correctness & security)
 
-  Read ONLY this file (together with `Audit.lean`'s axiom lock) to audit what
-  we modeled and what we proved. No proofs or tactics live here.
+  Defines what a hash-based static commitment / authenticated tree scheme is
+  and what it means for *any* construction to be correct and collision-resistant
+  (binding). Contains NO Merkle tree construction details and NO proof tactics.
 -/
 
-namespace Merkle
-
-/-! ### 1. Data types -/
-
-/-- Which child to descend into at an internal node of a binary Merkle tree. -/
-inductive Side where
-  | left
-  | right
-deriving DecidableEq, Repr
-
-/-- A path from the root of a binary Merkle tree down to a leaf. -/
-abbrev Path := List Side
-
-/-- A binary Merkle tree storing leaf values of type `α`. -/
-inductive MerkleTree (α : Type) where
-  | leaf (value : α)
-  | node (left right : MerkleTree α)
-deriving DecidableEq, Repr
+namespace Merkle.Spec
 
 /--
-  Domain-separated input to the hash function `H`:
-  - `.leaf v` hashes a leaf value `v` (in practice: `H(0x00 || v)`),
-  - `.node l r` hashes two child digests `l, r` (in practice: `H(0x01 || l || r)`).
+  A concrete collision for a hash function `H : HashIn → Digest`:
+  two distinct inputs `x ≠ y` such that `H x = H y`.
 
-  Because `.leaf` and `.node` are distinct constructors of an `inductive` type,
-  Lean guarantees `HashInput.leaf v ≠ HashInput.node l r`.
+  Lives in `Type` (not `Prop`), so every binding property below is a
+  constructive reduction that explicitly outputs the colliding pair `(x, y)`.
 -/
-inductive HashInput (α Digest : Type) where
-  | leaf (value : α)
-  | node (left right : Digest)
-deriving DecidableEq, Repr
-
-/-- One step of a Merkle inclusion proof (stored top-down from root to leaf). -/
-structure ProofStep (Digest : Type) where
-  side : Side
-  sibling : Digest
-deriving DecidableEq, Repr
-
-/-- A Merkle inclusion proof is a top-down list of `ProofStep`s. -/
-abbrev Proof (Digest : Type) := List (ProofStep Digest)
-
-/-- Extract the root-to-leaf `Path` encoded by an inclusion proof. -/
-def Proof.path {Digest : Type} (π : Proof Digest) : Path :=
-  π.map ProofStep.side
-
-/-! ### 2. Merkle tree algorithms -/
-
-section Algorithms
-
-variable {α Digest : Type}
-variable (H : HashInput α Digest → Digest)
-
-/-- Compute the Merkle root digest of a tree `t`. -/
-def root : MerkleTree α → Digest
-  | .leaf v => H (.leaf v)
-  | .node l r => H (.node (root l) (root r))
-
-/-- Look up the leaf at `path` in `t`, returning `none` if `path` does not match `t`'s shape. -/
-def lookup : MerkleTree α → Path → Option α
-  | .leaf v, [] => some v
-  | .node l _, .left :: rest => lookup l rest
-  | .node _ r, .right :: rest => lookup r rest
-  | _, _ => none
-
-/-- Generate a Merkle inclusion proof for the leaf at `path` in `t`. -/
-def prove : MerkleTree α → Path → Option (Proof Digest)
-  | .leaf _, [] => some []
-  | .node l r, .left :: rest =>
-      (prove l rest).map (fun π => ⟨.left, root H r⟩ :: π)
-  | .node l r, .right :: rest =>
-      (prove r rest).map (fun π => ⟨.right, root H l⟩ :: π)
-  | _, _ => none
-
-/-- Recompute the candidate root digest from a leaf `v` and an inclusion proof `π`. -/
-def recomputeRoot (v : α) : Proof Digest → Digest
-  | [] => H (.leaf v)
-  | ⟨.left, sib⟩ :: rest => H (.node (recomputeRoot v rest) sib)
-  | ⟨.right, sib⟩ :: rest => H (.node sib (recomputeRoot v rest))
-
-/-- Verify a Merkle inclusion proof `π` for leaf `v` at `path` against expected root `r`. -/
-def verify [DecidableEq Digest] (r : Digest) (p : Path) (v : α) (π : Proof Digest) : Bool :=
-  decide (π.path = p ∧ recomputeRoot H v π = r)
-
-end Algorithms
-
-/-! ### 3. Security primitive & full correctness/security contract -/
-
-/--
-  A concrete hash collision for `H`: two distinct domain-separated inputs `x ≠ y`
-  such that `H x = H y`.
-
-  Lives in `Type` (not `Prop`), so every binding field below is a constructive
-  reduction that explicitly outputs the colliding pair `(x, y)`.
--/
-structure Collision {α Digest : Type} (H : HashInput α Digest → Digest) where
-  x : HashInput α Digest
-  y : HashInput α Digest
+structure Collision {HashIn Digest : Type} (H : HashIn → Digest) where
+  x : HashIn
+  y : HashIn
   neq : x ≠ y
   eq_hash : H x = H y
 
 /--
-  The complete specification (correctness + binding security) for our binary
-  Merkle tree scheme under an arbitrary hash function `H`.
-
-  Any implementation in `Proofs.lean` must inhabit every field of this contract.
+  Abstract interface of a static position-authenticated commitment scheme
+  (e.g., a Merkle tree viewed as a static vector/tree commitment):
+  - `Data`: the committed dataset (e.g., a tree or vector of leaves of type `α`),
+  - `Pos`: a position / index into `Data`,
+  - `Digest`: the short commitment (root hash),
+  - `Proof`: an inclusion proof authenticating a value at a position.
 -/
-structure MerkleContract {α Digest : Type} [DecidableEq Digest]
-    (H : HashInput α Digest → Digest) where
-  /-- Correctness (existence): every valid leaf in `t` has an honestly-generated proof that verifies. -/
-  prove_correct :
-    ∀ (t : MerkleTree α) (p : Path) (v : α),
-      lookup t p = some v →
-      ∃ π, prove H t p = some π ∧
-           π.path = p ∧
-           recomputeRoot H v π = root H t
+structure Scheme (α Pos Digest Data Proof : Type) where
+  /-- Ground-truth value stored at position `p` in dataset `d` (if `p` is valid in `d`). -/
+  lookup : Data → Pos → Option α
+  /-- Compute a short commitment (root digest) to `d`. -/
+  commit : Data → Digest
+  /-- Generate an inclusion proof for the value at position `p` in `d`. -/
+  prove : Data → Pos → Option Proof
+  /-- Verify an inclusion proof `π` claiming value `v` sits at position `p` under commitment `r`. -/
+  verify : Digest → Pos → α → Proof → Bool
 
-  /-- Correctness (`verify` accepts): any proof produced by `prove` for a valid leaf passes `verify`. -/
-  verify_prove :
-    ∀ (t : MerkleTree α) (p : Path) (v : α) (π : Proof Digest),
-      lookup t p = some v →
-      prove H t p = some π →
-      verify H (root H t) p v π = true
+/--
+  Full correctness and binding-security specification for a `Scheme` built from
+  a hash function `H : HashIn → Digest`.
+
+  Any construction in `Construction.lean` must be shown (in `Proofs.lean`) to
+  inhabit every field of this contract.
+-/
+structure CorrectAndSecure {α Pos Digest Data Proof HashIn : Type}
+    (H : HashIn → Digest)
+    (S : Scheme α Pos Digest Data Proof) where
+  /--
+    Correctness (existence): whenever dataset `d` stores value `v` at position `p`,
+    `prove` succeeds and produces a proof accepted by `verify` against `commit d`.
+  -/
+  prove_correct :
+    ∀ (d : Data) (p : Pos) (v : α),
+      S.lookup d p = some v →
+      ∃ π, S.prove d p = some π ∧ S.verify (S.commit d) p v π = true
 
   /--
-    Position binding: two valid proofs for distinct leaves `v₁ ≠ v₂` at the same
-    path `p` under the same root `r` yield an explicit collision in `H`.
+    Correctness (consistency): any proof returned by `prove` for a valid entry
+    `(p, v)` in `d` is accepted by `verify` against `commit d`.
+  -/
+  verify_prove :
+    ∀ (d : Data) (p : Pos) (v : α) (π : Proof),
+      S.lookup d p = some v →
+      S.prove d p = some π →
+      S.verify (S.commit d) p v π = true
+
+  /--
+    Position binding: two valid proofs for distinct values `v₁ ≠ v₂` at the same
+    position `p` under the same commitment `r` constructively yield a collision in `H`.
   -/
   position_binding :
-    ∀ (r : Digest) (p : Path) (v₁ v₂ : α) (π₁ π₂ : Proof Digest),
+    ∀ (r : Digest) (p : Pos) (v₁ v₂ : α) (π₁ π₂ : Proof),
       v₁ ≠ v₂ →
-      verify H r p v₁ π₁ = true →
-      verify H r p v₂ π₂ = true →
+      S.verify r p v₁ π₁ = true →
+      S.verify r p v₂ π₂ = true →
       Collision H
 
   /--
-    Tree binding (arbitrary depth): any proof `π` that recomputes `root H t`
-    either authenticates the real leaf at `π.path` in `t`, or yields a collision
-    in `H` (with depth mismatches caught directly by domain separation).
+    Opening soundness (binding to a committed dataset): any valid proof for
+    `(p, v)` against `commit d` implies either `d` genuinely stores `v` at `p`,
+    or we constructively extract a collision in `H`.
   -/
-  tree_binding :
+  opening_binding :
     [DecidableEq α] →
-    ∀ (t : MerkleTree α) (v : α) (π : Proof Digest),
-      recomputeRoot H v π = root H t →
-      PSum (lookup t π.path = some v) (Collision H)
+    ∀ (d : Data) (p : Pos) (v : α) (π : Proof),
+      S.verify (S.commit d) p v π = true →
+      PSum (S.lookup d p = some v) (Collision H)
 
   /--
-    Whole-tree (commitment) binding: two distinct trees `t₁ ≠ t₂` with the same
-    root digest yield an explicit collision in `H`.
+    Commitment binding (collision resistance of `commit`): two distinct datasets
+    `d₁ ≠ d₂` with the same commitment `commit d₁ = commit d₂` constructively
+    yield a collision in `H`.
   -/
-  whole_tree_binding :
+  commitment_binding :
     [DecidableEq α] →
-    ∀ (t₁ t₂ : MerkleTree α),
-      t₁ ≠ t₂ →
-      root H t₁ = root H t₂ →
+    ∀ (d₁ d₂ : Data),
+      d₁ ≠ d₂ →
+      S.commit d₁ = S.commit d₂ →
       Collision H
 
-end Merkle
+end Merkle.Spec

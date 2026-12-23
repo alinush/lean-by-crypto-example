@@ -1,20 +1,25 @@
 /-
-  PROOFS (Untrusted — machine-checked by Lean's kernel against `Spec.lean`)
+  3. PROOFS (Untrusted — machine-checked by Lean's kernel)
 
-  You do not need to audit this file to trust the theorem statements; read
-  `Spec.lean` and `Audit.lean` instead.
+  Proves that `Construction.merkleScheme` satisfies every property in
+  `Spec.CorrectAndSecure`. You do not need to audit this file to trust the
+  claims; audit `Spec.lean`, `Construction.lean` and `Audit.lean` instead.
 -/
 
 import Spec
+import Construction
 
 namespace Merkle.Proofs
+
+open Merkle.Spec
+open Merkle.Construction
 
 section Correctness
 
 variable {α Digest : Type}
 variable (H : HashInput α Digest → Digest)
 
-private theorem prove_correct_impl (t : MerkleTree α) (p : Path) (v : α)
+private theorem prove_correct_raw (t : MerkleTree α) (p : Path) (v : α)
     (hlookup : lookup t p = some v) :
     ∃ π, prove H t p = some π ∧
          π.path = p ∧
@@ -49,16 +54,23 @@ private theorem prove_correct_impl (t : MerkleTree α) (p : Path) (v : α)
               · simpa [Proof.path] using hpath'
               · simp [recomputeRoot, root, hroot']
 
+private theorem prove_correct_impl [DecidableEq Digest]
+    (t : MerkleTree α) (p : Path) (v : α)
+    (hlookup : lookup t p = some v) :
+    ∃ π, prove H t p = some π ∧ verify H (root H t) p v π = true := by
+  obtain ⟨π, hprove, hpath, hroot⟩ := prove_correct_raw H t p v hlookup
+  exact ⟨π, hprove, by simp [verify, hpath, hroot]⟩
+
 private theorem verify_prove_impl [DecidableEq Digest]
     (t : MerkleTree α) (p : Path) (v : α) (π : Proof Digest)
     (hlookup : lookup t p = some v)
     (hprove : prove H t p = some π) :
     verify H (root H t) p v π = true := by
-  obtain ⟨π', hprove', hpath', hroot'⟩ := prove_correct_impl H t p v hlookup
+  obtain ⟨π', hprove', hverify'⟩ := prove_correct_impl H t p v hlookup
   rw [hprove'] at hprove
   injection hprove with hEq
   subst hEq
-  simp [verify, hpath', hroot']
+  exact hverify'
 
 end Correctness
 
@@ -110,7 +122,7 @@ private def positionBinding_impl [DecidableEq Digest]
   simp only [verify, decide_eq_true_eq] at hv₁ hv₂
   exact extractPositionCollision H v₁ v₂ hne π₁ π₂ (hv₁.1.trans hv₂.1.symm) (hv₁.2.trans hv₂.2.symm)
 
-private def treeBinding_impl [DecidableEq α] [DecidableEq Digest] :
+private def extractTreeCollision [DecidableEq α] [DecidableEq Digest] :
     (t : MerkleTree α) → (v : α) → (π : Proof Digest) →
     recomputeRoot H v π = root H t →
     PSum (lookup t π.path = some v) (Collision H)
@@ -143,7 +155,7 @@ private def treeBinding_impl [DecidableEq α] [DecidableEq Digest] :
           eq_hash := hroot }
   | .node l r, v, ⟨.left, sib⟩ :: rest, hroot =>
       if hEq : recomputeRoot H v rest = root H l ∧ sib = root H r then
-        match treeBinding_impl l v rest hEq.1 with
+        match extractTreeCollision l v rest hEq.1 with
         | PSum.inl hlookup => PSum.inl (by simpa [lookup, Proof.path] using hlookup)
         | PSum.inr col => PSum.inr col
       else
@@ -154,7 +166,7 @@ private def treeBinding_impl [DecidableEq α] [DecidableEq Digest] :
             eq_hash := hroot }
   | .node l r, v, ⟨.right, sib⟩ :: rest, hroot =>
       if hEq : sib = root H l ∧ recomputeRoot H v rest = root H r then
-        match treeBinding_impl r v rest hEq.2 with
+        match extractTreeCollision r v rest hEq.2 with
         | PSum.inl hlookup => PSum.inl (by simpa [lookup, Proof.path] using hlookup)
         | PSum.inr col => PSum.inr col
       else
@@ -164,7 +176,16 @@ private def treeBinding_impl [DecidableEq α] [DecidableEq Digest] :
             neq := fun h => hEq (HashInput.node.inj h)
             eq_hash := hroot }
 
-private def wholeTreeBinding_impl [DecidableEq α] [DecidableEq Digest] :
+private def openingBinding_impl [DecidableEq α] [DecidableEq Digest]
+    (t : MerkleTree α) (p : Path) (v : α) (π : Proof Digest)
+    (hverify : verify H (root H t) p v π = true) :
+    PSum (lookup t p = some v) (Collision H) := by
+  simp only [verify, decide_eq_true_eq] at hverify
+  rcases hverify with ⟨hpath, hroot⟩
+  subst hpath
+  exact extractTreeCollision H t v π hroot
+
+private def commitmentBinding_impl [DecidableEq α] [DecidableEq Digest] :
     (t₁ t₂ : MerkleTree α) →
     t₁ ≠ t₂ →
     root H t₁ = root H t₂ →
@@ -188,9 +209,9 @@ private def wholeTreeBinding_impl [DecidableEq α] [DecidableEq Digest] :
       if hDig : root H l₁ = root H l₂ ∧ root H r₁ = root H r₂ then
         if hLeft : l₁ = l₂ then
           have hRight : r₁ ≠ r₂ := fun hr => hne (by rw [hLeft, hr])
-          wholeTreeBinding_impl r₁ r₂ hRight hDig.2
+          commitmentBinding_impl r₁ r₂ hRight hDig.2
         else
-          wholeTreeBinding_impl l₁ l₂ hLeft hDig.1
+          commitmentBinding_impl l₁ l₂ hLeft hDig.1
       else
         { x := .node (root H l₁) (root H r₁)
           y := .node (root H l₂) (root H r₂)
@@ -199,13 +220,14 @@ private def wholeTreeBinding_impl [DecidableEq α] [DecidableEq Digest] :
 
 end Binding
 
-/-- Proof that the Merkle tree scheme satisfies every property in `Spec.MerkleContract`. -/
-def merkleContract {α Digest : Type} [DecidableEq Digest]
-    (H : HashInput α Digest → Digest) : MerkleContract H where
+/-- Proof that `Construction.merkleScheme` satisfies `Spec.CorrectAndSecure`. -/
+def merkleSecure {α Digest : Type} [DecidableEq Digest]
+    (H : HashInput α Digest → Digest) :
+    CorrectAndSecure H (merkleScheme H) where
   prove_correct := prove_correct_impl H
   verify_prove := verify_prove_impl H
   position_binding := positionBinding_impl H
-  tree_binding := fun {_} => treeBinding_impl H
-  whole_tree_binding := fun {_} => wholeTreeBinding_impl H
+  opening_binding := fun {_} => openingBinding_impl H
+  commitment_binding := fun {_} => commitmentBinding_impl H
 
 end Merkle.Proofs
