@@ -17,10 +17,20 @@ namespace Merkle.Audit
 open VectorCommitment.Spec
 open Merkle.Construction
 
-/-- Confirm `merkleVCSecure` satisfies the Vector Commitment spec for `merkleVC`. -/
+/--
+  Explicitly pin the VC interface instantiated by `merkleVC`:
+  power-of-two vector length `2 ^ d`, single-`Digest` commitment,
+  cached `PerfectTree` auth data, and depth-`d` `MerkleProof`.
+-/
+def scheme {α Digest : Type} [DecidableEq Digest]
+    (d : Nat) (H : HashInput α Digest → Digest) :
+    Scheme α (2 ^ d) Digest (PerfectTree α Digest d) (MerkleProof Digest d) :=
+  merkleVC H d
+
+/-- Confirm `merkleVCSecure` satisfies `Spec.CorrectAndSecure` for `scheme`. -/
 def verified {α Digest : Type} [DecidableEq Digest]
     (d : Nat) (H : HashInput α Digest → Digest) :
-    CorrectAndSecure H (merkleVC H d) :=
+    CorrectAndSecure H (scheme d H) :=
   Merkle.Proofs.merkleVCSecure d H
 
 /-- info: 'Merkle.Audit.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
