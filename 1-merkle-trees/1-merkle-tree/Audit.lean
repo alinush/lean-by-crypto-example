@@ -1,10 +1,11 @@
 /-
   4. AUDIT (Mechanical contract & axiom lock)
 
-  Verifies that `Proofs.merkleSecure` proves `Spec.CorrectAndSecure` for
-  `Construction.merkleScheme` using only Lean's standard foundational axioms
-  (no `sorryAx`, no custom `axiom`s, no `Lean.ofReduceBool`), and runs an
-  executable sanity check on a toy hash.
+  Verifies that `Merkle.Proofs.merkleVCSecure` proves
+  `VectorCommitment.Spec.CorrectAndSecure` for `Merkle.Construction.merkleVC`
+  using only Lean's standard foundational axioms (no `sorryAx`, no custom
+  `axiom`s, no `Lean.ofReduceBool`), and runs an executable sanity check on a
+  4-element vector with a toy hash.
 -/
 
 import Spec
@@ -13,33 +14,30 @@ import Proofs
 
 namespace Merkle.Audit
 
-open Merkle.Spec
+open VectorCommitment.Spec
 open Merkle.Construction
 
-/-- Confirm `Proofs.merkleSecure` satisfies the exact spec for `Construction.merkleScheme`. -/
+/-- Confirm `merkleVCSecure` satisfies the Vector Commitment spec for `merkleVC`. -/
 def verified {α Digest : Type} [DecidableEq Digest]
-    (H : HashInput α Digest → Digest) :
-    CorrectAndSecure H (merkleScheme H) :=
-  Merkle.Proofs.merkleSecure H
+    (d : Nat) (H : HashInput α Digest → Digest) :
+    CorrectAndSecure H (merkleVC H d) :=
+  Merkle.Proofs.merkleVCSecure d H
 
-/-- info: 'Merkle.Audit.verified' depends on axioms: [propext, Classical.choice] -/
+/-- info: 'Merkle.Audit.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms verified
 
-/-! ### Executable sanity check: running the collision extractor on a toy hash -/
+/-! ### Executable sanity check: extracting a collision from two distinct 4-element vectors -/
 
 private def toyHash : HashInput Nat Nat → Nat
   | .leaf v => v % 16
   | .node l r => (3 * l + 7 * r + 1) % 16
 
-private def treeA : MerkleTree Nat :=
-  .node (.leaf 1) (.leaf 2)
-
-private def treeB : MerkleTree Nat :=
-  .node (.leaf 17) (.leaf 2)
+private def vecA : Vector Nat (2 ^ 2) := #v[1, 2, 3, 4]
+private def vecB : Vector Nat (2 ^ 2) := #v[17, 2, 3, 4]
 
 private def demoCollision : Collision toyHash :=
-  (verified toyHash).commitment_binding treeA treeB (by decide) (by decide)
+  Merkle.Proofs.commitmentBinding (verified 2 toyHash) vecA vecB (by decide) (by decide)
 
 #guard demoCollision.x = .leaf 1
 #guard demoCollision.y = .leaf 17

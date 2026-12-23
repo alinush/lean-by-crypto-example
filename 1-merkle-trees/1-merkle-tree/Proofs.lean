@@ -1,9 +1,10 @@
 /-
   3. PROOFS (Untrusted — machine-checked by Lean's kernel)
 
-  Proves that `Construction.merkleScheme` satisfies every property in
-  `Spec.CorrectAndSecure`. You do not need to audit this file to trust the
-  claims; audit `Spec.lean`, `Construction.lean` and `Audit.lean` instead.
+  1. Proves that `Merkle.Construction.merkleVC` satisfies
+     `VectorCommitment.Spec.CorrectAndSecure` (`correctness` and `position_binding`).
+  2. Proves generic consequences (`opening_binding` and `commitment_binding`)
+     that follow automatically for *any* `CorrectAndSecure` vector commitment.
 -/
 
 import Spec
@@ -11,223 +12,179 @@ import Construction
 
 namespace Merkle.Proofs
 
-open Merkle.Spec
+open VectorCommitment.Spec
 open Merkle.Construction
 
-section Correctness
+/-! ### Part A: Merkle VC satisfies `Spec.CorrectAndSecure` -/
+
+section MerkleCorrectness
 
 variable {α Digest : Type}
 variable (H : HashInput α Digest → Digest)
 
-private theorem prove_correct_raw (t : MerkleTree α) (p : Path) (v : α)
-    (hlookup : lookup t p = some v) :
-    ∃ π, prove H t p = some π ∧
-         π.path = p ∧
-         recomputeRoot H v π = root H t := by
-  induction t generalizing p with
-  | leaf w =>
-      cases p with
-      | nil =>
-          simp [lookup] at hlookup
-          subst hlookup
-          exact ⟨[], rfl, rfl, rfl⟩
-      | cons s rest =>
-          simp [lookup] at hlookup
-  | node l r ihl ihr =>
-      cases p with
-      | nil =>
-          simp [lookup] at hlookup
-      | cons s rest =>
-          cases s with
-          | left =>
-              simp [lookup] at hlookup
-              obtain ⟨π', hprove', hpath', hroot'⟩ := ihl rest hlookup
-              refine ⟨⟨.left, root H r⟩ :: π', ?_, ?_, ?_⟩
-              · simp [prove, hprove']
-              · simpa [Proof.path] using hpath'
-              · simp [recomputeRoot, root, hroot']
-          | right =>
-              simp [lookup] at hlookup
-              obtain ⟨π', hprove', hpath', hroot'⟩ := ihr rest hlookup
-              refine ⟨⟨.right, root H l⟩ :: π', ?_, ?_, ?_⟩
-              · simp [prove, hprove']
-              · simpa [Proof.path] using hpath'
-              · simp [recomputeRoot, root, hroot']
+private theorem leftHalf_get {d : Nat} (v : Vector α (2 ^ (d + 1)))
+    (j : Fin (2 ^ (d + 1))) (h : j.val < 2 ^ d) :
+    (leftHalf v)[(⟨j.val, h⟩ : Fin (2 ^ d))] = v[j] := by
+  simp [leftHalf]
 
-private theorem prove_correct_impl [DecidableEq Digest]
-    (t : MerkleTree α) (p : Path) (v : α)
-    (hlookup : lookup t p = some v) :
-    ∃ π, prove H t p = some π ∧ verify H (root H t) p v π = true := by
-  obtain ⟨π, hprove, hpath, hroot⟩ := prove_correct_raw H t p v hlookup
-  exact ⟨π, hprove, by simp [verify, hpath, hroot]⟩
+private theorem rightHalf_get {d : Nat} (v : Vector α (2 ^ (d + 1)))
+    (j : Fin (2 ^ (d + 1))) (h : ¬ j.val < 2 ^ d) :
+    (rightHalf v)[rightSubIndex j h] = v[j] := by
+  have hadd : 2 ^ d + (j.val - 2 ^ d) = j.val := by omega
+  simp [rightHalf, rightSubIndex, hadd]
 
-private theorem verify_prove_impl [DecidableEq Digest]
-    (t : MerkleTree α) (p : Path) (v : α) (π : Proof Digest)
-    (hlookup : lookup t p = some v)
-    (hprove : prove H t p = some π) :
-    verify H (root H t) p v π = true := by
-  obtain ⟨π', hprove', hverify'⟩ := prove_correct_impl H t p v hlookup
-  rw [hprove'] at hprove
-  injection hprove with hEq
-  subst hEq
-  exact hverify'
+private theorem recomputeRoot_prove :
+    ∀ (d : Nat) (v : Vector α (2 ^ d)) (j : Fin (2 ^ d)),
+      recomputeRoot H j v[j] (prove (buildTree H d v) j) = (buildTree H d v).digest
+  | 0, v, ⟨val, hlt⟩ => by
+      have : val = 0 := by omega
+      subst this
+      rfl
+  | d + 1, v, j => by
+      simp only [buildTree, prove]
+      split
+      · rename_i h
+        simp only [recomputeRoot, h, ↓reduceDIte, PerfectTree.digest]
+        rw [← leftHalf_get v j h, recomputeRoot_prove d (leftHalf v) ⟨j.val, h⟩]
+        rfl
+      · rename_i h
+        simp only [recomputeRoot, h, ↓reduceDIte, PerfectTree.digest]
+        rw [← rightHalf_get v j h, recomputeRoot_prove d (rightHalf v) (rightSubIndex j h)]
+        rfl
 
-end Correctness
+private theorem correctness_impl [DecidableEq Digest] (d : Nat)
+    (v : Vector α (2 ^ d)) (j : Fin (2 ^ d)) :
+    let (c, ad) := commit H d v
+    verify H c j v[j] (prove ad j) = true := by
+  dsimp only [commit]
+  simp only [verify, decide_eq_true_eq]
+  exact recomputeRoot_prove H d v j
 
-section Binding
+end MerkleCorrectness
+
+section MerkleBinding
 
 variable {α Digest : Type}
 variable (H : HashInput α Digest → Digest)
 
-private def extractPositionCollision [DecidableEq Digest]
-    (v₁ v₂ : α) (hne : v₁ ≠ v₂) :
-    (π₁ π₂ : Proof Digest) →
-    π₁.path = π₂.path →
-    recomputeRoot H v₁ π₁ = recomputeRoot H v₂ π₂ →
+private def extractCollision [DecidableEq Digest] :
+    {d : Nat} → (j : Fin (2 ^ d)) → (x₁ x₂ : α) → x₁ ≠ x₂ →
+    (π₁ π₂ : MerkleProof Digest d) →
+    recomputeRoot H j x₁ π₁ = recomputeRoot H j x₂ π₂ →
     Collision H
-  | [], [], _, hroot =>
-      { x := .leaf v₁
-        y := .leaf v₂
+  | 0, _, x₁, x₂, hne, .nil, .nil, hroot =>
+      { x := .leaf x₁
+        y := .leaf x₂
         neq := fun h => hne (HashInput.leaf.inj h)
         eq_hash := hroot }
-  | ⟨.left, sib₁⟩ :: rest₁, ⟨.left, sib₂⟩ :: rest₂, hpath, hroot =>
-      if hEq : recomputeRoot H v₁ rest₁ = recomputeRoot H v₂ rest₂ ∧ sib₁ = sib₂ then
-        extractPositionCollision v₁ v₂ hne rest₁ rest₂
-          (List.cons.inj hpath).2 hEq.1
+  | d + 1, j, x₁, x₂, hne, .cons sib₁ rest₁, .cons sib₂ rest₂, hroot =>
+      if h : j.val < 2 ^ d then
+        let j' : Fin (2 ^ d) := ⟨j.val, h⟩
+        have hroot' :
+            H (.node (recomputeRoot H j' x₁ rest₁) sib₁) =
+            H (.node (recomputeRoot H j' x₂ rest₂) sib₂) := by
+          simpa [recomputeRoot, h, j'] using hroot
+        if hEq : recomputeRoot H j' x₁ rest₁ = recomputeRoot H j' x₂ rest₂ ∧ sib₁ = sib₂ then
+          extractCollision j' x₁ x₂ hne rest₁ rest₂ hEq.1
+        else
+          { x := .node (recomputeRoot H j' x₁ rest₁) sib₁
+            y := .node (recomputeRoot H j' x₂ rest₂) sib₂
+            neq := fun hInj => hEq (HashInput.node.inj hInj)
+            eq_hash := hroot' }
       else
-        { x := .node (recomputeRoot H v₁ rest₁) sib₁
-          y := .node (recomputeRoot H v₂ rest₂) sib₂
-          neq := fun h => hEq (HashInput.node.inj h)
-          eq_hash := hroot }
-  | ⟨.right, sib₁⟩ :: rest₁, ⟨.right, sib₂⟩ :: rest₂, hpath, hroot =>
-      if hEq : sib₁ = sib₂ ∧ recomputeRoot H v₁ rest₁ = recomputeRoot H v₂ rest₂ then
-        extractPositionCollision v₁ v₂ hne rest₁ rest₂
-          (List.cons.inj hpath).2 hEq.2
-      else
-        { x := .node sib₁ (recomputeRoot H v₁ rest₁)
-          y := .node sib₂ (recomputeRoot H v₂ rest₂)
-          neq := fun h => hEq (HashInput.node.inj h)
-          eq_hash := hroot }
-  | [], _ :: _, hpath, _ => nomatch hpath
-  | _ :: _, [], hpath, _ => nomatch hpath
-  | ⟨.left, _⟩ :: _, ⟨.right, _⟩ :: _, hpath, _ => nomatch (List.cons.inj hpath).1
-  | ⟨.right, _⟩ :: _, ⟨.left, _⟩ :: _, hpath, _ => nomatch (List.cons.inj hpath).1
+        let j' : Fin (2 ^ d) := rightSubIndex j h
+        have hroot' :
+            H (.node sib₁ (recomputeRoot H j' x₁ rest₁)) =
+            H (.node sib₂ (recomputeRoot H j' x₂ rest₂)) := by
+          simpa [recomputeRoot, h, j'] using hroot
+        if hEq : sib₁ = sib₂ ∧ recomputeRoot H j' x₁ rest₁ = recomputeRoot H j' x₂ rest₂ then
+          extractCollision j' x₁ x₂ hne rest₁ rest₂ hEq.2
+        else
+          { x := .node sib₁ (recomputeRoot H j' x₁ rest₁)
+            y := .node sib₂ (recomputeRoot H j' x₂ rest₂)
+            neq := fun hInj => hEq (HashInput.node.inj hInj)
+            eq_hash := hroot' }
 
-private def positionBinding_impl [DecidableEq Digest]
-    (r : Digest) (p : Path) (v₁ v₂ : α) (π₁ π₂ : Proof Digest)
-    (hne : v₁ ≠ v₂)
-    (hv₁ : verify H r p v₁ π₁ = true)
-    (hv₂ : verify H r p v₂ π₂ = true) :
+private def positionBinding_impl [DecidableEq Digest] (d : Nat)
+    (c : Digest) (j : Fin (2 ^ d)) (x₁ x₂ : α) (π₁ π₂ : MerkleProof Digest d)
+    (hne : x₁ ≠ x₂)
+    (hv₁ : verify H c j x₁ π₁ = true)
+    (hv₂ : verify H c j x₂ π₂ = true) :
     Collision H := by
   simp only [verify, decide_eq_true_eq] at hv₁ hv₂
-  exact extractPositionCollision H v₁ v₂ hne π₁ π₂ (hv₁.1.trans hv₂.1.symm) (hv₁.2.trans hv₂.2.symm)
+  exact extractCollision H j x₁ x₂ hne π₁ π₂ (hv₁.trans hv₂.symm)
 
-private def extractTreeCollision [DecidableEq α] [DecidableEq Digest] :
-    (t : MerkleTree α) → (v : α) → (π : Proof Digest) →
-    recomputeRoot H v π = root H t →
-    PSum (lookup t π.path = some v) (Collision H)
-  | .leaf w, v, [], hroot =>
-      if hEq : v = w then
-        PSum.inl (by simp [lookup, Proof.path, hEq])
-      else
-        PSum.inr
-          { x := .leaf v
-            y := .leaf w
-            neq := fun h => hEq (HashInput.leaf.inj h)
-            eq_hash := hroot }
-  | .leaf w, v, ⟨.left, sib⟩ :: rest, hroot =>
-      PSum.inr
-        { x := .node (recomputeRoot H v rest) sib
-          y := .leaf w
-          neq := fun h => nomatch h
-          eq_hash := hroot }
-  | .leaf w, v, ⟨.right, sib⟩ :: rest, hroot =>
-      PSum.inr
-        { x := .node sib (recomputeRoot H v rest)
-          y := .leaf w
-          neq := fun h => nomatch h
-          eq_hash := hroot }
-  | .node l r, v, [], hroot =>
-      PSum.inr
-        { x := .leaf v
-          y := .node (root H l) (root H r)
-          neq := fun h => nomatch h
-          eq_hash := hroot }
-  | .node l r, v, ⟨.left, sib⟩ :: rest, hroot =>
-      if hEq : recomputeRoot H v rest = root H l ∧ sib = root H r then
-        match extractTreeCollision l v rest hEq.1 with
-        | PSum.inl hlookup => PSum.inl (by simpa [lookup, Proof.path] using hlookup)
-        | PSum.inr col => PSum.inr col
-      else
-        PSum.inr
-          { x := .node (recomputeRoot H v rest) sib
-            y := .node (root H l) (root H r)
-            neq := fun h => hEq (HashInput.node.inj h)
-            eq_hash := hroot }
-  | .node l r, v, ⟨.right, sib⟩ :: rest, hroot =>
-      if hEq : sib = root H l ∧ recomputeRoot H v rest = root H r then
-        match extractTreeCollision r v rest hEq.2 with
-        | PSum.inl hlookup => PSum.inl (by simpa [lookup, Proof.path] using hlookup)
-        | PSum.inr col => PSum.inr col
-      else
-        PSum.inr
-          { x := .node sib (recomputeRoot H v rest)
-            y := .node (root H l) (root H r)
-            neq := fun h => hEq (HashInput.node.inj h)
-            eq_hash := hroot }
+end MerkleBinding
 
-private def openingBinding_impl [DecidableEq α] [DecidableEq Digest]
-    (t : MerkleTree α) (p : Path) (v : α) (π : Proof Digest)
-    (hverify : verify H (root H t) p v π = true) :
-    PSum (lookup t p = some v) (Collision H) := by
-  simp only [verify, decide_eq_true_eq] at hverify
-  rcases hverify with ⟨hpath, hroot⟩
-  subst hpath
-  exact extractTreeCollision H t v π hroot
+/-- Proof that `Construction.merkleVC H d` satisfies `Spec.CorrectAndSecure`. -/
+def merkleVCSecure {α Digest : Type} [DecidableEq Digest]
+    (d : Nat) (H : HashInput α Digest → Digest) :
+    CorrectAndSecure H (merkleVC H d) where
+  correctness := correctness_impl H d
+  position_binding := positionBinding_impl H d
 
-private def commitmentBinding_impl [DecidableEq α] [DecidableEq Digest] :
-    (t₁ t₂ : MerkleTree α) →
-    t₁ ≠ t₂ →
-    root H t₁ = root H t₂ →
-    Collision H
-  | .leaf v₁, .leaf v₂, hne, hroot =>
-      { x := .leaf v₁
-        y := .leaf v₂
-        neq := fun h => hne (congrArg MerkleTree.leaf (HashInput.leaf.inj h))
-        eq_hash := hroot }
-  | .leaf v₁, .node l₂ r₂, _, hroot =>
-      { x := .leaf v₁
-        y := .node (root H l₂) (root H r₂)
-        neq := fun h => nomatch h
-        eq_hash := hroot }
-  | .node l₁ r₁, .leaf v₂, _, hroot =>
-      { x := .node (root H l₁) (root H r₁)
-        y := .leaf v₂
-        neq := fun h => nomatch h
-        eq_hash := hroot }
-  | .node l₁ r₁, .node l₂ r₂, hne, hroot =>
-      if hDig : root H l₁ = root H l₂ ∧ root H r₁ = root H r₂ then
-        if hLeft : l₁ = l₂ then
-          have hRight : r₁ ≠ r₂ := fun hr => hne (by rw [hLeft, hr])
-          commitmentBinding_impl r₁ r₂ hRight hDig.2
+/-! ### Part B: Generic consequences for *any* `CorrectAndSecure` Vector Commitment -/
+
+section GenericConsequences
+
+variable {α : Type} {n : Nat} {Commitment AuthData Proof HashIn Digest : Type}
+variable {H : HashIn → Digest} {S : Scheme α n Commitment AuthData Proof}
+
+/--
+  **Opening binding (generic):** for *any* correct, position-binding VC, if a
+  proof `π` verifies `(j, x)` against `commit v`, then either `v[j] = x` or we
+  constructively extract a collision in `H`.
+-/
+def openingBinding [DecidableEq α] (sec : CorrectAndSecure H S)
+    (v : Vector α n) (j : Fin n) (x : α) (π : Proof)
+    (hverify : S.verify (S.commit v).1 j x π = true) :
+    PSum (v[j] = x) (Collision H) :=
+  if hEq : v[j] = x then
+    PSum.inl hEq
+  else
+    have hHonest : S.verify (S.commit v).1 j v[j] (S.prove (S.commit v).2 j) = true :=
+      sec.correctness v j
+    PSum.inr (sec.position_binding (S.commit v).1 j v[j] x
+      (S.prove (S.commit v).2 j) π hEq hHonest hverify)
+
+private def findDiffAux [DecidableEq α] {n : Nat} (v₁ v₂ : Vector α n) :
+    (k : Nat) → (hk : k ≤ n) →
+    (∀ i : Fin n, i.val < k → v₁[i] = v₂[i]) →
+    v₁ ≠ v₂ →
+    { j : Fin n // v₁[j] ≠ v₂[j] }
+  | k, hk, hprev, hne =>
+      if hlt : k < n then
+        let j : Fin n := ⟨k, hlt⟩
+        if hEq : v₁[j] = v₂[j] then
+          findDiffAux v₁ v₂ (k + 1) hlt (fun i hi => by
+            by_cases hik : i.val < k
+            · exact hprev i hik
+            · have : i = j := Fin.ext (by dsimp [j]; omega)
+              rw [this]; exact hEq) hne
         else
-          commitmentBinding_impl l₁ l₂ hLeft hDig.1
+          ⟨j, hEq⟩
       else
-        { x := .node (root H l₁) (root H r₁)
-          y := .node (root H l₂) (root H r₂)
-          neq := fun h => hDig (HashInput.node.inj h)
-          eq_hash := hroot }
+        absurd (Vector.ext fun i hi => hprev ⟨i, hi⟩ (by omega)) hne
+termination_by k => n - k
 
-end Binding
+/--
+  **Commitment binding (generic):** for *any* correct, position-binding VC,
+  two distinct vectors `v₁ ≠ v₂` with the same commitment constructively yield
+  a collision in `H`.
+-/
+def commitmentBinding [DecidableEq α] (sec : CorrectAndSecure H S)
+    (v₁ v₂ : Vector α n) (hne : v₁ ≠ v₂)
+    (hcomm : (S.commit v₁).1 = (S.commit v₂).1) :
+    Collision H :=
+  let ⟨j, hdiff⟩ := findDiffAux v₁ v₂ 0 (Nat.zero_le n) (fun _ h => absurd h (Nat.not_lt_zero _)) hne
+  have hv₁ : S.verify (S.commit v₁).1 j v₁[j] (S.prove (S.commit v₁).2 j) = true :=
+    sec.correctness v₁ j
+  have hv₂ : S.verify (S.commit v₁).1 j v₂[j] (S.prove (S.commit v₂).2 j) = true := by
+    rw [hcomm]
+    exact sec.correctness v₂ j
+  sec.position_binding (S.commit v₁).1 j v₁[j] v₂[j]
+    (S.prove (S.commit v₁).2 j) (S.prove (S.commit v₂).2 j) hdiff hv₁ hv₂
 
-/-- Proof that `Construction.merkleScheme` satisfies `Spec.CorrectAndSecure`. -/
-def merkleSecure {α Digest : Type} [DecidableEq Digest]
-    (H : HashInput α Digest → Digest) :
-    CorrectAndSecure H (merkleScheme H) where
-  prove_correct := prove_correct_impl H
-  verify_prove := verify_prove_impl H
-  position_binding := positionBinding_impl H
-  opening_binding := fun {_} => openingBinding_impl H
-  commitment_binding := fun {_} => commitmentBinding_impl H
+end GenericConsequences
 
 end Merkle.Proofs

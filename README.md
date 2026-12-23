@@ -40,4 +40,4 @@ Each example splits into four clean files:
 Current examples:
 
 - `1-merkle-trees/`
-  - `1-merkle-tree/` — Domain-separated binary Merkle trees: correctness and constructive collision-extractor binding proofs
+  - `1-merkle-tree/` — Vector commitment spec (`Spec.lean`) instantiated with a domain-separated binary Merkle tree (`Construction.lean`), correctness + constructive position-binding proofs (`Proofs.lean`), and axiom lock (`Audit.lean`)
