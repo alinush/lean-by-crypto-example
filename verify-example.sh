@@ -30,8 +30,8 @@ Usage:
 
 Examples:
   $(basename "$0") 1 1
-  $(basename "$0") 1-merkle-trees 1-correctness
-  $(basename "$0") 1-merkle-trees/2-binding
+  $(basename "$0") 1-merkle-trees 1-merkle-tree
+  $(basename "$0") 1-merkle-trees/1-merkle-tree
 EOF
 }
 

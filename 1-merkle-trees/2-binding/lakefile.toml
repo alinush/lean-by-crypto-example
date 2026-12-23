@@ -1,7 +1,0 @@
-name = "merkle-binding"
-version = "0.1.0"
-defaultTargets = ["MerkleBinding"]
-moreLeanArgs = ["-DwarningAsError=true"]
-
-[[lean_lib]]
-name = "MerkleBinding"

@@ -22,8 +22,8 @@ Or specify a blog and example directly (by number or directory name):
 
 ```bash
 ./verify-example.sh 1 1
-./verify-example.sh 1-merkle-trees 2-binding
-./verify-example.sh 1-merkle-trees/2-binding
+./verify-example.sh 1-merkle-trees 1-merkle-tree
+./verify-example.sh 1-merkle-trees/1-merkle-tree
 ./verify-example.sh --all
 ```
 
@@ -32,5 +32,4 @@ Or specify a blog and example directly (by number or directory name):
 Examples are organized as `<blog-num>-<blog-title>/<example-num>-<example-title>/`:
 
 - `1-merkle-trees/`
-  - `1-correctness/` — Binary Merkle trees, inclusion proofs, and proof of correctness
-  - `2-binding/` — Domain-separated Merkle trees, correctness, and constructive collision-extractor binding proofs
+  - `1-merkle-tree/` — Domain-separated binary Merkle trees: correctness and constructive collision-extractor binding proofs

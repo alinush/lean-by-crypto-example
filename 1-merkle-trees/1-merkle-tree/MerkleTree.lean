@@ -1,10 +1,10 @@
 /-
-  Learning Lean by Formalizing Cryptography — Part 1, Example 2:
+  Learning Lean by Formalizing Cryptography — Part 1:
   Domain-separated binary Merkle trees: correctness + constructive binding
   (collision extraction) proofs.
 -/
 
-namespace MerkleBinding
+namespace Merkle
 
 /-- Which child to descend into at an internal node of a binary Merkle tree. -/
 inductive Side where
@@ -70,7 +70,7 @@ def root : MerkleTree α → Digest
   | .leaf v => H (.leaf v)
   | .node l r => H (.node (root l) (root r))
 
-/-- Look up the leaf at `path` in `t`. -/
+/-- Look up the leaf at `path` in `t`, returning `none` if `path` does not match `t`'s shape. -/
 def lookup : MerkleTree α → Path → Option α
   | .leaf v, [] => some v
   | .node l _, .left :: rest => lookup l rest
@@ -97,6 +97,36 @@ def verify [DecidableEq Digest] (r : Digest) (p : Path) (v : α) (π : Proof Dig
   decide (π.path = p ∧ recomputeRoot H v π = r)
 
 /-! ### Correctness -/
+
+/-- Every honestly generated proof records the exact path that was queried. -/
+theorem prove_path (t : MerkleTree α) (p : Path) (π : Proof Digest)
+    (hπ : prove H t p = some π) :
+    π.path = p := by
+  induction t generalizing p π with
+  | leaf v =>
+      cases p with
+      | nil =>
+          simp [prove] at hπ
+          subst hπ
+          rfl
+      | cons s rest =>
+          simp [prove] at hπ
+  | node l r ihl ihr =>
+      cases p with
+      | nil =>
+          simp [prove] at hπ
+      | cons s rest =>
+          cases s with
+          | left =>
+              simp only [prove, Option.map_eq_some_iff] at hπ
+              obtain ⟨π', hπ', rfl⟩ := hπ
+              have ih := ihl rest π' hπ'
+              simpa [Proof.path] using ih
+          | right =>
+              simp only [prove, Option.map_eq_some_iff] at hπ
+              obtain ⟨π', hπ', rfl⟩ := hπ
+              have ih := ihr rest π' hπ'
+              simpa [Proof.path] using ih
 
 /-- Whenever `lookup t p = some v`, `prove` produces a valid inclusion proof for `(p, v)`. -/
 theorem prove_correct (t : MerkleTree α) (p : Path) (v : α)
@@ -325,4 +355,4 @@ private def demoCollision : Collision toyHash :=
 #guard demoCollision.x = .leaf 1
 #guard demoCollision.y = .leaf 17
 
-end MerkleBinding
+end Merkle

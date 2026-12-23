@@ -1,0 +1,7 @@
+name = "merkle-tree"
+version = "0.1.0"
+defaultTargets = ["MerkleTree"]
+moreLeanArgs = ["-DwarningAsError=true"]
+
+[[lean_lib]]
+name = "MerkleTree"
