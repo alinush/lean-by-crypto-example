@@ -1,7 +1,13 @@
 name = "merkle-tree"
 version = "0.1.0"
-defaultTargets = ["MerkleTree"]
+defaultTargets = ["Audit"]
 moreLeanArgs = ["-DwarningAsError=true"]
 
 [[lean_lib]]
-name = "MerkleTree"
+name = "Spec"
+
+[[lean_lib]]
+name = "Proofs"
+
+[[lean_lib]]
+name = "Audit"
