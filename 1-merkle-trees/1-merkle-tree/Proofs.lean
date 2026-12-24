@@ -20,7 +20,7 @@ open Merkle.Construction
 section MerkleCorrectness
 
 variable {α Digest : Type}
-variable (H : HashInput α Digest → Digest)
+variable (H : MerkleHashInput α Digest → Digest)
 
 private theorem leftHalf_get {d : Nat} (v : Vector α (2 ^ (d + 1)))
     (j : Fin (2 ^ (d + 1))) (h : j.val < 2 ^ d) :
@@ -65,7 +65,7 @@ end MerkleCorrectness
 section MerkleBinding
 
 variable {α Digest : Type}
-variable (H : HashInput α Digest → Digest)
+variable (H : MerkleHashInput α Digest → Digest)
 
 private def extractCollision [DecidableEq Digest] :
     {d : Nat} → (j : Fin (2 ^ d)) → (x₁ x₂ : α) → x₁ ≠ x₂ →
@@ -75,7 +75,7 @@ private def extractCollision [DecidableEq Digest] :
   | 0, _, x₁, x₂, hne, .nil, .nil, hroot =>
       { x := .leaf x₁
         y := .leaf x₂
-        neq := fun h => hne (HashInput.leaf.inj h)
+        neq := fun h => hne (MerkleHashInput.leaf.inj h)
         eq_hash := hroot }
   | d + 1, j, x₁, x₂, hne, .cons sib₁ rest₁, .cons sib₂ rest₂, hroot =>
       if h : j.val < 2 ^ d then
@@ -89,7 +89,7 @@ private def extractCollision [DecidableEq Digest] :
         else
           { x := .node (recomputeRoot H j' x₁ rest₁) sib₁
             y := .node (recomputeRoot H j' x₂ rest₂) sib₂
-            neq := fun hInj => hEq (HashInput.node.inj hInj)
+            neq := fun hInj => hEq (MerkleHashInput.node.inj hInj)
             eq_hash := hroot' }
       else
         let j' : Fin (2 ^ d) := rightSubIndex j h
@@ -102,7 +102,7 @@ private def extractCollision [DecidableEq Digest] :
         else
           { x := .node sib₁ (recomputeRoot H j' x₁ rest₁)
             y := .node sib₂ (recomputeRoot H j' x₂ rest₂)
-            neq := fun hInj => hEq (HashInput.node.inj hInj)
+            neq := fun hInj => hEq (MerkleHashInput.node.inj hInj)
             eq_hash := hroot' }
 
 private def positionBinding_impl [DecidableEq Digest] (d : Nat)
@@ -118,7 +118,7 @@ end MerkleBinding
 
 /-- Proof that `Construction.merkleVC H d` satisfies `Spec.CorrectAndSecure`. -/
 def merkleVCSecure {α Digest : Type} [DecidableEq Digest]
-    (d : Nat) (H : HashInput α Digest → Digest) :
+    (d : Nat) (H : MerkleHashInput α Digest → Digest) :
     CorrectAndSecure H (merkleVC H d) where
   correctness := correctness_impl H d
   position_binding := positionBinding_impl H d

@@ -23,13 +23,13 @@ open Merkle.Construction
   cached `PerfectTree` auth data, and depth-`d` `MerkleProof`.
 -/
 def scheme {α Digest : Type} [DecidableEq Digest]
-    (d : Nat) (H : HashInput α Digest → Digest) :
+    (d : Nat) (H : MerkleHashInput α Digest → Digest) :
     Scheme α (2 ^ d) Digest (PerfectTree α Digest d) (MerkleProof Digest d) :=
   merkleVC H d
 
 /-- Confirm `merkleVCSecure` satisfies `Spec.CorrectAndSecure` for `scheme`. -/
 def verified {α Digest : Type} [DecidableEq Digest]
-    (d : Nat) (H : HashInput α Digest → Digest) :
+    (d : Nat) (H : MerkleHashInput α Digest → Digest) :
     CorrectAndSecure H (scheme d H) :=
   Merkle.Proofs.merkleVCSecure d H
 
@@ -39,7 +39,7 @@ def verified {α Digest : Type} [DecidableEq Digest]
 
 /-! ### Executable sanity check: extracting a collision from two distinct 4-element vectors -/
 
-private def toyHash : HashInput Nat Nat → Nat
+private def toyHash : MerkleHashInput Nat Nat → Nat
   | .leaf v => v % 16
   | .node l r => (3 * l + 7 * r + 1) % 16
 

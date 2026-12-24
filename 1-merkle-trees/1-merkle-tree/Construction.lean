@@ -20,7 +20,7 @@ open VectorCommitment.Spec
   - `.leaf v` hashes a leaf value `v` (in practice: `H(0x00 || v)`),
   - `.node l r` hashes two child digests `l, r` (in practice: `H(0x01 || l || r)`).
 -/
-inductive HashInput (α Digest : Type) where
+inductive MerkleHashInput (α Digest : Type) where
   | leaf (value : α)
   | node (left right : Digest)
 deriving DecidableEq, Repr
@@ -67,7 +67,7 @@ def rightSubIndex {d : Nat} (j : Fin (2 ^ (d + 1))) (h : ¬ j.val < 2 ^ d) : Fin
 section Algorithms
 
 variable {α Digest : Type}
-variable (H : HashInput α Digest → Digest)
+variable (H : MerkleHashInput α Digest → Digest)
 
 /-- Build a cached perfect binary Merkle tree of depth `d` from a vector of `2 ^ d` elements. -/
 def buildTree : (d : Nat) → Vector α (2 ^ d) → PerfectTree α Digest d
