@@ -11,15 +11,15 @@
 namespace VectorCommitment.Spec
 
 /--
-  A concrete collision for a hash function `H : HashIn → Digest`:
+  A concrete collision for a hash function `H : HashInput → Digest`:
   two distinct inputs `x ≠ y` such that `H x = H y`.
 
   Lives in `Type` (not `Prop`), so `position_binding` below is a constructive
   reduction that explicitly outputs the colliding pair `(x, y)`.
 -/
-structure Collision {HashIn Digest : Type} (H : HashIn → Digest) where
-  x : HashIn
-  y : HashIn
+structure Collision {HashInput Digest : Type} (H : HashInput → Digest) where
+  x : HashInput
+  y : HashInput
   neq : x ≠ y
   eq_hash : H x = H y
 
@@ -41,11 +41,11 @@ structure Scheme (α : Type) (n : Nat) (Commitment AuthData Proof : Type) where
 
 /--
   Correctness and binding-security contract for a vector commitment `S` whose
-  security reduces to collision resistance of a hash function `H : HashIn → Digest`.
+  security reduces to collision resistance of a hash function `H : HashInput → Digest`.
 -/
 structure CorrectAndSecure {α : Type} {n : Nat}
-    {Commitment AuthData Proof HashIn Digest : Type}
-    (H : HashIn → Digest)
+    {Commitment AuthData Proof HashInput Digest : Type}
+    (H : HashInput → Digest)
     (S : Scheme α n Commitment AuthData Proof) where
   /--
     **Correctness:** committing to any vector `v` and generating a proof for any

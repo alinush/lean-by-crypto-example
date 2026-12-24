@@ -127,8 +127,8 @@ def merkleVCSecure {α Digest : Type} [DecidableEq Digest]
 
 section GenericConsequences
 
-variable {α : Type} {n : Nat} {Commitment AuthData Proof HashIn Digest : Type}
-variable {H : HashIn → Digest} {S : Scheme α n Commitment AuthData Proof}
+variable {α : Type} {n : Nat} {Commitment AuthData Proof HashInput Digest : Type}
+variable {H : HashInput → Digest} {S : Scheme α n Commitment AuthData Proof}
 
 /--
   **Opening binding (generic):** for *any* correct, position-binding VC, if a
