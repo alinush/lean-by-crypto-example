@@ -69,7 +69,7 @@ variable (H : MerkleHashInput α Digest → Digest)
 
 private def extractCollision [DecidableEq Digest] :
     {d : Nat} → (j : Fin (2 ^ d)) → (x₁ x₂ : α) → x₁ ≠ x₂ →
-    (π₁ π₂ : MerkleProof Digest d) →
+    (π₁ π₂ : MerklePath Digest d) →
     recomputeRoot H j x₁ π₁ = recomputeRoot H j x₂ π₂ →
     Collision H
   | 0, _, x₁, x₂, hne, .nil, .nil, hroot =>
@@ -106,7 +106,7 @@ private def extractCollision [DecidableEq Digest] :
             eq_hash := hroot' }
 
 private def positionBinding_impl [DecidableEq Digest] (d : Nat)
-    (c : Digest) (j : Fin (2 ^ d)) (x₁ x₂ : α) (π₁ π₂ : MerkleProof Digest d)
+    (c : Digest) (j : Fin (2 ^ d)) (x₁ x₂ : α) (π₁ π₂ : MerklePath Digest d)
     (hne : x₁ ≠ x₂)
     (hv₁ : verify H c j x₁ π₁ = true)
     (hv₂ : verify H c j x₂ π₂ = true) :
@@ -127,16 +127,16 @@ def merkleVCSecure {α Digest : Type} [DecidableEq Digest]
 
 section GenericConsequences
 
-variable {α : Type} {n : Nat} {Commitment AuthData Proof HashInput Digest : Type}
-variable {H : HashInput → Digest} {S : Scheme α n Commitment AuthData Proof}
+variable {α : Type} {n : Nat} {Commitment AuthData Opening HashInput Digest : Type}
+variable {H : HashInput → Digest} {S : Scheme α n Commitment AuthData Opening}
 
 /--
-  **Opening binding (generic):** for *any* correct, position-binding VC, if a
-  proof `π` verifies `(j, x)` against `commit v`, then either `v[j] = x` or we
+  **Opening binding (generic):** for *any* correct, position-binding VC, if an
+  opening `π` verifies `(j, x)` against `commit v`, then either `v[j] = x` or we
   constructively extract a collision in `H`.
 -/
 def openingBinding [DecidableEq α] (sec : CorrectAndSecure H S)
-    (v : Vector α n) (j : Fin n) (x : α) (π : Proof)
+    (v : Vector α n) (j : Fin n) (x : α) (π : Opening)
     (hverify : S.verify (S.commit v).1 j x π = true) :
     PSum (v[j] = x) (Collision H) :=
   if hEq : v[j] = x then

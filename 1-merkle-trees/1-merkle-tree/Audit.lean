@@ -20,11 +20,11 @@ open Merkle.Construction
 /--
   Explicitly pin the VC interface instantiated by `merkleVC`:
   power-of-two vector length `2 ^ d`, single-`Digest` commitment,
-  cached `PerfectTree` auth data, and depth-`d` `MerkleProof`.
+  cached `PerfectTree` auth data, and depth-`d` `MerklePath`.
 -/
 def scheme {α Digest : Type} [DecidableEq Digest]
     (d : Nat) (H : MerkleHashInput α Digest → Digest) :
-    Scheme α (2 ^ d) Digest (PerfectTree α Digest d) (MerkleProof Digest d) :=
+    Scheme α (2 ^ d) Digest (PerfectTree α Digest d) (MerklePath Digest d) :=
   merkleVC H d
 
 /-- Confirm `merkleVCSecure` satisfies `Spec.CorrectAndSecure` for `scheme`. -/

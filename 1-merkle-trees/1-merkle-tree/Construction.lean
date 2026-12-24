@@ -4,7 +4,7 @@
   Implements `VectorCommitment.Spec.Scheme` for vectors of power-of-two length
   `n = 2 ^ d` using a domain-separated perfect binary Merkle tree of depth `d`.
   `AuthData` is the cached tree itself so `prove` runs in `O(d)` without
-  re-hashing subtrees, and a `Proof` stores only the `d` sibling digests.
+  re-hashing subtrees, and a `MerklePath` stores only the `d` sibling digests.
 
   Contains ONLY executable data types and algorithms — no proofs or tactics.
 -/
@@ -41,13 +41,13 @@ def PerfectTree.digest {α Digest : Type} : {d : Nat} → PerfectTree α Digest 
   | _ + 1, .node dig _ _ => dig
 
 /--
-  A Merkle opening proof for a perfect binary tree of depth `d`:
+  A Merkle path for a perfect binary tree of depth `d`:
   exactly `d` sibling digests listed top-down from root to leaf.
   No left/right direction bits are needed because the verifier already knows `j : Fin (2 ^ d)`.
 -/
-inductive MerkleProof (Digest : Type) : Nat → Type where
-  | nil : MerkleProof Digest 0
-  | cons {d : Nat} (sibling : Digest) (rest : MerkleProof Digest d) : MerkleProof Digest (d + 1)
+inductive MerklePath (Digest : Type) : Nat → Type where
+  | nil : MerklePath Digest 0
+  | cons {d : Nat} (sibling : Digest) (rest : MerklePath Digest d) : MerklePath Digest (d + 1)
 deriving DecidableEq, Repr
 
 /-- Left half of a length-`2^(d+1)` vector. -/
@@ -85,7 +85,7 @@ def commit (d : Nat) (v : Vector α (2 ^ d)) : Digest × PerfectTree α Digest d
   (t.digest, t)
 
 /-- `VC.Prove`: extract the `d` sibling digests along the path to index `j`. -/
-def prove : {d : Nat} → PerfectTree α Digest d → Fin (2 ^ d) → MerkleProof Digest d
+def prove : {d : Nat} → PerfectTree α Digest d → Fin (2 ^ d) → MerklePath Digest d
   | 0, .leaf _ _, _ => .nil
   | d + 1, .node _ l r, j =>
       if h : j.val < 2 ^ d then
@@ -93,8 +93,8 @@ def prove : {d : Nat} → PerfectTree α Digest d → Fin (2 ^ d) → MerkleProo
       else
         .cons l.digest (prove r (rightSubIndex j h))
 
-/-- Recompute the candidate root digest from position `j`, leaf `x`, and sibling proof `π`. -/
-def recomputeRoot : {d : Nat} → Fin (2 ^ d) → α → MerkleProof Digest d → Digest
+/-- Recompute the candidate root digest from position `j`, leaf `x`, and Merkle path `π`. -/
+def recomputeRoot : {d : Nat} → Fin (2 ^ d) → α → MerklePath Digest d → Digest
   | 0, _, x, .nil => H (.leaf x)
   | d + 1, j, x, .cons sib rest =>
       if h : j.val < 2 ^ d then
@@ -104,12 +104,12 @@ def recomputeRoot : {d : Nat} → Fin (2 ^ d) → α → MerkleProof Digest d �
 
 /-- `VC.Verify`: recompute the root from `(j, x, π)` and compare against commitment `c`. -/
 def verify [DecidableEq Digest] {d : Nat}
-    (c : Digest) (j : Fin (2 ^ d)) (x : α) (π : MerkleProof Digest d) : Bool :=
+    (c : Digest) (j : Fin (2 ^ d)) (x : α) (π : MerklePath Digest d) : Bool :=
   decide (recomputeRoot H j x π = c)
 
 /-- Package the Merkle tree algorithms as a `VectorCommitment.Spec.Scheme`. -/
 def merkleVC (d : Nat) [DecidableEq Digest] :
-    Scheme α (2 ^ d) Digest (PerfectTree α Digest d) (MerkleProof Digest d) where
+    Scheme α (2 ^ d) Digest (PerfectTree α Digest d) (MerklePath Digest d) where
   commit := commit H d
   prove := prove
   verify := verify H

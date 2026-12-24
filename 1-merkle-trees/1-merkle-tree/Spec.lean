@@ -29,27 +29,27 @@ structure Collision {HashInput Digest : Type} (H : HashInput → Digest) where
   - `Commitment`: the short commitment `c` to a vector `v`,
   - `AuthData`: auxiliary data `ad` output by `commit` to speed up `prove`
     (e.g., for a Merkle VC, the cached Merkle tree itself),
-  - `Proof`: an individual opening proof `π` for a single position `j : Fin n`.
+  - `Opening`: an individual VC opening `π` for a single position `j : Fin n`.
 -/
-structure Scheme (α : Type) (n : Nat) (Commitment AuthData Proof : Type) where
+structure Scheme (α : Type) (n : Nat) (Commitment AuthData Opening : Type) where
   /-- Commit to a vector `v`, returning its commitment `c` and authentication data `ad`. -/
   commit : Vector α n → Commitment × AuthData
-  /-- Produce an opening proof `π` for the `j`-th element using `ad`. -/
-  prove  : AuthData → Fin n → Proof
-  /-- Verify that `π` proves element `x` sits at position `j` of the vector committed in `c`. -/
-  verify : Commitment → Fin n → α → Proof → Bool
+  /-- Produce a VC opening `π` for the `j`-th element using `ad`. -/
+  prove  : AuthData → Fin n → Opening
+  /-- Verify that `π` opens position `j` of the vector committed in `c` to `x`. -/
+  verify : Commitment → Fin n → α → Opening → Bool
 
 /--
   Correctness and binding-security contract for a vector commitment `S` whose
   security reduces to collision resistance of a hash function `H : HashInput → Digest`.
 -/
 structure CorrectAndSecure {α : Type} {n : Nat}
-    {Commitment AuthData Proof HashInput Digest : Type}
+    {Commitment AuthData Opening HashInput Digest : Type}
     (H : HashInput → Digest)
-    (S : Scheme α n Commitment AuthData Proof) where
+    (S : Scheme α n Commitment AuthData Opening) where
   /--
-    **Correctness:** committing to any vector `v` and generating a proof for any
-    position `j` produces a proof accepted by `verify` for `v[j]`.
+    **Correctness:** committing to any vector `v` and generating an opening for any
+    position `j` produces an opening accepted by `verify` for `v[j]`.
   -/
   correctness :
     ∀ (v : Vector α n) (j : Fin n),
@@ -59,11 +59,11 @@ structure CorrectAndSecure {α : Type} {n : Nat}
   /--
     **Strong position binding (Merkle proof consistency):**
     for *any* commitment `c` (not necessarily produced by `commit`), two valid
-    proofs `π₁, π₂` opening `c` at the same position `j` to distinct values
+    openings `π₁, π₂` opening `c` at the same position `j` to distinct values
     `x₁ ≠ x₂` constructively yield a collision in `H`.
   -/
   position_binding :
-    ∀ (c : Commitment) (j : Fin n) (x₁ x₂ : α) (π₁ π₂ : Proof),
+    ∀ (c : Commitment) (j : Fin n) (x₁ x₂ : α) (π₁ π₂ : Opening),
       x₁ ≠ x₂ →
       S.verify c j x₁ π₁ = true →
       S.verify c j x₂ π₂ = true →
