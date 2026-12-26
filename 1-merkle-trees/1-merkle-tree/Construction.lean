@@ -84,7 +84,7 @@ def buildTree : (d : Nat) → Vector α (2 ^ d) → PerfectMerkleTree α Digest 
 
 /-- `VC.Commit`: build the cached Merkle tree and return `(rootDigest, tree)`. -/
 def commit (d : Nat) (v : Vector α (2 ^ d)) : Digest × PerfectMerkleTree α Digest d :=
-  let t := buildTree H d v
+  let t := buildTree H d v -- explicit H from `variable` above
   (t.digest, t)
 
 /-- `VC.Prove`: extract the `d` sibling digests along the path to index `j`. -/
