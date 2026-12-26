@@ -31,8 +31,8 @@ deriving DecidableEq, Repr
 -/
 inductive PerfectTree (α Digest : Type) : Nat → Type where
   | leaf (value : α) (digest : Digest) : PerfectTree α Digest 0
-  | node {d : Nat} (digest : Digest)
-      (left right : PerfectTree α Digest d) : PerfectTree α Digest (d + 1)
+  | node {d : Nat} (digest : Digest) (left right : PerfectTree α Digest d)
+      : PerfectTree α Digest (d + 1)
 deriving Repr
 
 /-- Cached root digest of a `PerfectTree`. -/
