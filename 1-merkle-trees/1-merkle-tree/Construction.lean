@@ -30,7 +30,8 @@ deriving DecidableEq, Repr
   the digest at every node so `prove` reads sibling digests in `O(d)` time.
 -/
 inductive PerfectTree (α Digest : Type) : Nat → Type where
-  | leaf (value : α) (digest : Digest) : PerfectTree α Digest 0
+  | leaf (value : α) (digest : Digest)
+      : PerfectTree α Digest 0
   | node {d : Nat} (digest : Digest) (left right : PerfectTree α Digest d)
       : PerfectTree α Digest (d + 1)
 deriving Repr
