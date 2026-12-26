@@ -37,9 +37,9 @@ inductive PerfectTree (α Digest : Type) : Nat → Type where
 deriving Repr
 
 /-- Cached root digest of a `PerfectTree`. -/
-def PerfectTree.digest {α Digest : Type} : {d : Nat} → PerfectTree α Digest d → Digest
-  | 0, .leaf _ dig => dig
-  | _ + 1, .node dig _ _ => dig
+def PerfectTree.digest {α Digest : Type} {d : Nat} : PerfectTree α Digest d → Digest
+  | .leaf _ dig => dig
+  | .node dig _ _ => dig
 
 /--
   A Merkle path for a perfect binary tree of depth `d`:
