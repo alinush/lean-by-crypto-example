@@ -67,7 +67,9 @@ def rightSubIndex {d : Nat} (j : Fin (2 ^ (d + 1))) (h : ¬ j.val < 2 ^ d) : Fin
 
 section Algorithms
 
+-- Prepends implicit `{α Digest : Type}` to every def in this section that uses them
 variable {α Digest : Type}
+-- Prepends explicit `(H : ...)` to every def in this section that uses `H`
 variable (H : MerkleHashInput α Digest → Digest)
 
 /-- Build a cached perfect binary Merkle tree of depth `d` from a vector of `2 ^ d` elements. -/
