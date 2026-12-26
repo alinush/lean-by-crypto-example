@@ -44,11 +44,11 @@ private theorem recomputeRoot_prove :
       simp only [buildTree, prove]
       split
       · rename_i h
-        simp only [recomputeRoot, h, ↓reduceDIte, PerfectTree.digest]
+        simp only [recomputeRoot, h, ↓reduceDIte, PerfectMerkleTree.digest]
         rw [← leftHalf_get v j h, recomputeRoot_prove d (leftHalf v) ⟨j.val, h⟩]
         rfl
       · rename_i h
-        simp only [recomputeRoot, h, ↓reduceDIte, PerfectTree.digest]
+        simp only [recomputeRoot, h, ↓reduceDIte, PerfectMerkleTree.digest]
         rw [← rightHalf_get v j h, recomputeRoot_prove d (rightHalf v) (rightSubIndex j h)]
         rfl
 

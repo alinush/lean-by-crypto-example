@@ -29,15 +29,15 @@ deriving DecidableEq, Repr
   A perfect binary Merkle tree of depth `d` (covering `2 ^ d` leaves), caching
   the digest at every node so `prove` reads sibling digests in `O(d)` time.
 -/
-inductive PerfectTree (α Digest : Type) : Nat → Type where
+inductive PerfectMerkleTree (α Digest : Type) : Nat → Type where
   | leaf (value : α) (digest : Digest)
-      : PerfectTree α Digest 0
-  | node {d : Nat} (digest : Digest) (left right : PerfectTree α Digest d)
-      : PerfectTree α Digest (d + 1)
+      : PerfectMerkleTree α Digest 0
+  | node {d : Nat} (digest : Digest) (left right : PerfectMerkleTree α Digest d)
+      : PerfectMerkleTree α Digest (d + 1)
 deriving Repr
 
-/-- Cached root digest of a `PerfectTree`. -/
-def PerfectTree.digest {α Digest : Type} {d : Nat} : PerfectTree α Digest d → Digest
+/-- Cached root digest of a `PerfectMerkleTree`. -/
+def PerfectMerkleTree.digest {α Digest : Type} {d : Nat} : PerfectMerkleTree α Digest d → Digest
   | .leaf _ dig => dig
   | .node dig _ _ => dig
 
@@ -71,7 +71,7 @@ variable {α Digest : Type}
 variable (H : MerkleHashInput α Digest → Digest)
 
 /-- Build a cached perfect binary Merkle tree of depth `d` from a vector of `2 ^ d` elements. -/
-def buildTree : (d : Nat) → Vector α (2 ^ d) → PerfectTree α Digest d
+def buildTree : (d : Nat) → Vector α (2 ^ d) → PerfectMerkleTree α Digest d
   | 0, v =>
       let x := v[0]'(by decide)
       .leaf x (H (.leaf x))
@@ -81,12 +81,12 @@ def buildTree : (d : Nat) → Vector α (2 ^ d) → PerfectTree α Digest d
       .node (H (.node l.digest r.digest)) l r
 
 /-- `VC.Commit`: build the cached Merkle tree and return `(rootDigest, tree)`. -/
-def commit (d : Nat) (v : Vector α (2 ^ d)) : Digest × PerfectTree α Digest d :=
+def commit (d : Nat) (v : Vector α (2 ^ d)) : Digest × PerfectMerkleTree α Digest d :=
   let t := buildTree H d v
   (t.digest, t)
 
 /-- `VC.Prove`: extract the `d` sibling digests along the path to index `j`. -/
-def prove : {d : Nat} → PerfectTree α Digest d → Fin (2 ^ d) → MerklePath Digest d
+def prove : {d : Nat} → PerfectMerkleTree α Digest d → Fin (2 ^ d) → MerklePath Digest d
   | 0, .leaf _ _, _ => .nil
   | d + 1, .node _ l r, j =>
       if h : j.val < 2 ^ d then
@@ -110,7 +110,7 @@ def verify [DecidableEq Digest] {d : Nat}
 
 /-- Package the Merkle tree algorithms as a `VectorCommitment.Spec.Scheme`. -/
 def merkleVC (d : Nat) [DecidableEq Digest] :
-    Scheme α (2 ^ d) Digest (PerfectTree α Digest d) (MerklePath Digest d) where
+    Scheme α (2 ^ d) Digest (PerfectMerkleTree α Digest d) (MerklePath Digest d) where
   commit := commit H d
   prove := prove
   verify := verify H
