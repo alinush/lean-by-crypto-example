@@ -3,8 +3,7 @@
 
   1. Proves that `Merkle.Construction.merkleVC` satisfies
      `VectorCommitment.Spec.CorrectAndSecure` (`correctness` and `position_binding`).
-  2. Proves generic consequences (`weakPositionBinding` and `commitmentBinding`)
-     that follow automatically for *any* `CorrectAndSecure` vector commitment.
+  2. Proves `commitmentBinding` generically for *any* `CorrectAndSecure` vector commitment.
 -/
 
 import Spec
@@ -133,25 +132,9 @@ def merkleVCSecure {α Digest : Type} [DecidableEq Digest]
   correctness := correctness_impl H d
   position_binding := positionBinding_impl H d
 
-/-! ### Part B: Generic consequences for *any* `CorrectAndSecure` Vector Commitment -/
+/-! ### Part B: Generic consequence for *any* `CorrectAndSecure` Vector Commitment -/
 
-section GenericConsequences
-
-variable {α : Type} {n : Nat} {Commitment AuthData Opening HashInput Digest : Type}
-variable {H : HashInput → Digest} {S : Scheme α n Commitment AuthData Opening}
-
-/--
-  **Weak position binding (generic):** any `CorrectAndSecure` VC satisfies
-  `Spec.WeakPositionBinding`.
--/
-def weakPositionBinding (sec : CorrectAndSecure H S) : WeakPositionBinding H S where
-  weak_position_binding v j x π hne hverify :=
-    let c := (S.commit v).1
-    let ad := (S.commit v).2
-    have hHonest : S.verify c j v[j] (S.prove ad j) = true := sec.correctness v j
-    sec.position_binding c j v[j] x (S.prove ad j) π hne.symm hHonest hverify
-
-private def findDiffAux [DecidableEq α] {n : Nat} (v₁ v₂ : Vector α n) (k : Nat) (hk : k ≤ n)
+private def findDiffAux {α : Type} [DecidableEq α] {n : Nat} (v₁ v₂ : Vector α n) (k : Nat) (hk : k ≤ n)
     (hprev : ∀ i : Fin n, i.val < k → v₁[i] = v₂[i]) (hne : v₁ ≠ v₂) :
     { j : Fin n // v₁[j] ≠ v₂[j] } :=
   if hlt : k < n then
@@ -167,6 +150,12 @@ private def findDiffAux [DecidableEq α] {n : Nat} (v₁ v₂ : Vector α n) (k 
   else
     absurd (Vector.ext fun i hi => hprev ⟨i, hi⟩ (by omega)) hne
 termination_by n - k
+
+section GenericConsequences
+
+-- Prepends implicit type, length, hash and scheme parameters to every def below
+variable {α : Type} {n : Nat} {Commitment AuthData Opening HashInput Digest : Type}
+variable {H : HashInput → Digest} {S : Scheme α n Commitment AuthData Opening}
 
 /--
   **Commitment binding (generic):** any `CorrectAndSecure` VC satisfies
