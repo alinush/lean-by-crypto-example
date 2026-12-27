@@ -16,14 +16,20 @@ open Merkle.Construction
 
 /-! ### Part A: Merkle VC satisfies `Spec.CorrectAndSecure` -/
 
-private theorem leftHalf_get {α : Type} {d : Nat} (v : Vector α (2 ^ (d + 1)))
-    (j : Fin (2 ^ (d + 1))) (h : j.val < 2 ^ d) :
-    (leftHalf v)[(⟨j.val, h⟩ : Fin (2 ^ d))] = v[j] := by
+private theorem leftHalf_get
+    {α : Type} {d : Nat}
+    (v : Vector α (2 ^ (d + 1)))
+    (j : Fin (2 ^ (d + 1)))
+    (h : j.val < 2 ^ d)
+    : (leftHalf v)[(⟨j.val, h⟩ : Fin (2 ^ d))] = v[j] := by
   simp [leftHalf]
 
-private theorem rightHalf_get {α : Type} {d : Nat} (v : Vector α (2 ^ (d + 1)))
-    (j : Fin (2 ^ (d + 1))) (h : ¬ j.val < 2 ^ d) :
-    (rightHalf v)[rightSubIndex j h] = v[j] := by
+private theorem rightHalf_get
+    {α : Type} {d : Nat}
+    (v : Vector α (2 ^ (d + 1)))
+    (j : Fin (2 ^ (d + 1)))
+    (h : ¬ j.val < 2 ^ d)
+    : (rightHalf v)[rightSubIndex j h] = v[j] := by
   have hadd : 2 ^ d + (j.val - 2 ^ d) = j.val := by omega
   simp [rightHalf, rightSubIndex, hadd]
 
@@ -34,8 +40,11 @@ variable {α Digest : Type}
 -- Prepends explicit `(H : ...)` to every theorem in this section that uses `H`
 variable (H : MerkleHashInput α Digest → Digest)
 
-private theorem recomputeRoot_prove (d : Nat) (v : Vector α (2 ^ d)) (j : Fin (2 ^ d)) :
-    recomputeRoot H j v[j] (prove (buildTree H d v) j) = (buildTree H d v).digest := by
+private theorem recomputeRoot_prove
+    (d : Nat)
+    (v : Vector α (2 ^ d))
+    (j : Fin (2 ^ d))
+    : recomputeRoot H j v[j] (prove (buildTree H d v) j) = (buildTree H d v).digest := by
   match d, v, j with
   | 0, v, ⟨val, hlt⟩ =>
       have : val = 0 := by omega
@@ -56,10 +65,13 @@ private theorem recomputeRoot_prove (d : Nat) (v : Vector α (2 ^ d)) (j : Fin (
         rw [ih]
         rfl
 
-private theorem correctness_impl [DecidableEq Digest] (d : Nat)
-    (v : Vector α (2 ^ d)) (j : Fin (2 ^ d)) :
-    let (c, ad) := commit H d v
-    verify H c j v[j] (prove ad j) = true := by
+private theorem correctness_impl
+    [DecidableEq Digest]
+    (d : Nat)
+    (v : Vector α (2 ^ d))
+    (j : Fin (2 ^ d))
+    : let (c, ad) := commit H d v
+      verify H c j v[j] (prove ad j) = true := by
   dsimp only [commit]
   simp only [verify, decide_eq_true_eq]
   exact recomputeRoot_prove H d v j
@@ -73,9 +85,15 @@ variable {α Digest : Type}
 -- Prepends explicit `(H : ...)` to every def in this section that uses `H`
 variable (H : MerkleHashInput α Digest → Digest)
 
-private def extractCollision [DecidableEq Digest] {d : Nat} (j : Fin (2 ^ d)) (x₁ x₂ : α)
-    (hne : x₁ ≠ x₂) (π₁ π₂ : MerklePath Digest d)
-    (hroot : recomputeRoot H j x₁ π₁ = recomputeRoot H j x₂ π₂) : Collision H :=
+private def extractCollision
+    [DecidableEq Digest]
+    {d : Nat}
+    (j : Fin (2 ^ d))
+    (x₁ x₂ : α)
+    (hne : x₁ ≠ x₂)
+    (π₁ π₂ : MerklePath Digest d)
+    (hroot : recomputeRoot H j x₁ π₁ = recomputeRoot H j x₂ π₂)
+    : Collision H :=
   match d, j, π₁, π₂, hroot with
   | 0, _, .nil, .nil, hroot =>
       -- Depth 0: H (.leaf x₁) = H (.leaf x₂) with x₁ ≠ x₂ is directly a leaf collision
@@ -117,26 +135,42 @@ private def extractCollision [DecidableEq Digest] {d : Nat} (j : Fin (2 ^ d)) (x
             neq := fun hInj => hEq (MerkleHashInput.node.inj hInj)
             eq_hash := hroot' }
 
-private def positionBinding_impl [DecidableEq Digest] (d : Nat) (c : Digest) (j : Fin (2 ^ d))
-    (x₁ x₂ : α) (π₁ π₂ : MerklePath Digest d) (hne : x₁ ≠ x₂)
-    (hv₁ : verify H c j x₁ π₁ = true) (hv₂ : verify H c j x₂ π₂ = true) : Collision H := by
+private def positionBinding_impl
+    [DecidableEq Digest]
+    (d : Nat)
+    (c : Digest)
+    (j : Fin (2 ^ d))
+    (x₁ x₂ : α)
+    (π₁ π₂ : MerklePath Digest d)
+    (hne : x₁ ≠ x₂)
+    (hv₁ : verify H c j x₁ π₁ = true)
+    (hv₂ : verify H c j x₂ π₂ = true)
+    : Collision H := by
   simp only [verify, decide_eq_true_eq] at hv₁ hv₂
   exact extractCollision H j x₁ x₂ hne π₁ π₂ (hv₁.trans hv₂.symm)
 
 end MerkleBinding
 
 /-- Proof that `Construction.merkleVC H d` satisfies `Spec.CorrectAndSecure`. -/
-def merkleVCSecure {α Digest : Type} [DecidableEq Digest]
-    (d : Nat) (H : MerkleHashInput α Digest → Digest) :
-    CorrectAndSecure H (merkleVC H d) where
+def merkleVCSecure
+    {α Digest : Type}
+    [DecidableEq Digest]
+    (d : Nat)
+    (H : MerkleHashInput α Digest → Digest)
+    : CorrectAndSecure H (merkleVC H d) where
   correctness := correctness_impl H d
   position_binding := positionBinding_impl H d
 
 /-! ### Part B: Generic consequence for *any* `CorrectAndSecure` Vector Commitment -/
 
-private def findDiffAux {α : Type} [DecidableEq α] {n : Nat} (v₁ v₂ : Vector α n) (k : Nat) (hk : k ≤ n)
-    (hprev : ∀ i : Fin n, i.val < k → v₁[i] = v₂[i]) (hne : v₁ ≠ v₂) :
-    { j : Fin n // v₁[j] ≠ v₂[j] } :=
+private def findDiffAux
+    {α : Type} [DecidableEq α] {n : Nat}
+    (v₁ v₂ : Vector α n)
+    (k : Nat)
+    (hk : k ≤ n)
+    (hprev : ∀ i : Fin n, i.val < k → v₁[i] = v₂[i])
+    (hne : v₁ ≠ v₂)
+    : { j : Fin n // v₁[j] ≠ v₂[j] } :=
   if hlt : k < n then
     let j : Fin n := ⟨k, hlt⟩
     if hEq : v₁[j] = v₂[j] then
