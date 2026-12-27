@@ -37,8 +37,7 @@ inductive PerfectMerkleTree (α Digest : Type) : Nat → Type where
 deriving Repr
 
 /-- Cached root digest of a `PerfectMerkleTree`. -/
-def PerfectMerkleTree.digest {α Digest : Type} {d : Nat}
-    (t : PerfectMerkleTree α Digest d) : Digest :=
+def PerfectMerkleTree.digest {α Digest : Type} {d : Nat} (t : PerfectMerkleTree α Digest d) : Digest :=
   match t with
   | .leaf _ dig => dig
   | .node dig _ _ => dig
@@ -55,13 +54,11 @@ deriving DecidableEq, Repr
 
 /-- Left half of a length-`2^(d+1)` vector. -/
 def leftHalf {α : Type} {d : Nat} (v : Vector α (2 ^ (d + 1))) : Vector α (2 ^ d) :=
-  Vector.ofFn fun i : Fin (2 ^ d) =>
-    v[i.val]'(by have := Nat.pow_succ 2 d; omega)
+  Vector.ofFn fun i : Fin (2 ^ d) => v[i.val]'(by have := Nat.pow_succ 2 d; omega)
 
 /-- Right half of a length-`2^(d+1)` vector. -/
 def rightHalf {α : Type} {d : Nat} (v : Vector α (2 ^ (d + 1))) : Vector α (2 ^ d) :=
-  Vector.ofFn fun i : Fin (2 ^ d) =>
-    v[2 ^ d + i.val]'(by have := Nat.pow_succ 2 d; omega)
+  Vector.ofFn fun i : Fin (2 ^ d) => v[2 ^ d + i.val]'(by have := Nat.pow_succ 2 d; omega)
 
 /-- Re-index a position in the right half `[2^d, 2^(d+1))` into `Fin (2^d)`. -/
 def rightSubIndex {d : Nat} (j : Fin (2 ^ (d + 1))) (h : ¬ j.val < 2 ^ d) : Fin (2 ^ d) :=
