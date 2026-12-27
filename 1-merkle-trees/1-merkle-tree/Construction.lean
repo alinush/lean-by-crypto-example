@@ -37,7 +37,9 @@ inductive PerfectMerkleTree (α Digest : Type) : Nat → Type where
 deriving Repr
 
 /-- Cached root digest of a `PerfectMerkleTree`. -/
-def PerfectMerkleTree.digest {α Digest : Type} {d : Nat} : PerfectMerkleTree α Digest d → Digest
+def PerfectMerkleTree.digest {α Digest : Type} {d : Nat}
+    (t : PerfectMerkleTree α Digest d) : Digest :=
+  match t with
   | .leaf _ dig => dig
   | .node dig _ _ => dig
 
@@ -73,7 +75,8 @@ variable {α Digest : Type}
 variable (H : MerkleHashInput α Digest → Digest)
 
 /-- Build a cached perfect binary Merkle tree of depth `d` from a vector of `2 ^ d` elements. -/
-def buildTree : (d : Nat) → Vector α (2 ^ d) → PerfectMerkleTree α Digest d
+def buildTree (d : Nat) (v : Vector α (2 ^ d)) : PerfectMerkleTree α Digest d :=
+  match d, v with
   | 0, v =>
       let x := v[0]'(by decide)
       .leaf x (H (.leaf x))
@@ -88,7 +91,9 @@ def commit (d : Nat) (v : Vector α (2 ^ d)) : Digest × PerfectMerkleTree α Di
   (t.digest, t)
 
 /-- `VC.Prove`: extract the `d` sibling digests along the path to index `j`. -/
-def prove : {d : Nat} → PerfectMerkleTree α Digest d → Fin (2 ^ d) → MerklePath Digest d
+def prove {d : Nat} (t : PerfectMerkleTree α Digest d) (j : Fin (2 ^ d))
+    : MerklePath Digest d :=
+  match d, t, j with
   | 0, .leaf _ _, _ => .nil
   | d + 1, .node _ l r, j =>
       if h : j.val < 2 ^ d then
@@ -99,9 +104,11 @@ def prove : {d : Nat} → PerfectMerkleTree α Digest d → Fin (2 ^ d) → Merk
         .cons l.digest (prove r (rightSubIndex j h))
 
 /-- Recompute the candidate root digest from position `j`, leaf `x`, and Merkle path `π`. -/
-def recomputeRoot : {d : Nat} → Fin (2 ^ d) → α → MerklePath Digest d → Digest
-  | 0, _, x, .nil => H (.leaf x)
-  | d + 1, j, x, .cons sib rest =>
+def recomputeRoot {d : Nat} (j : Fin (2 ^ d)) (x : α) (π : MerklePath Digest d)
+    : Digest :=
+  match d, j, π with
+  | 0, _, .nil => H (.leaf x)
+  | d + 1, j, .cons sib rest =>
       if h : j.val < 2 ^ d then
         H (.node (recomputeRoot ⟨j.val, h⟩ x rest) sib)
       else
