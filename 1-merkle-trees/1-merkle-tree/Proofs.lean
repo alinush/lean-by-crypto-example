@@ -141,16 +141,15 @@ variable {α : Type} {n : Nat} {Commitment AuthData Opening HashInput Digest : T
 variable {H : HashInput → Digest} {S : Scheme α n Commitment AuthData Opening}
 
 /--
-  **Weak position binding (generic):** for *any* correct, strongly position-binding VC,
-  opening an honestly-generated commitment `(S.commit v).1` at position `j` to any
-  `x ≠ v[j]` constructively yields a collision in `H`.
+  **Weak position binding (generic):** any `CorrectAndSecure` VC satisfies
+  `Spec.WeakPositionBinding`.
 -/
-def weakPositionBinding (sec : CorrectAndSecure H S) (v : Vector α n) (j : Fin n)
-    (x : α) (π : Opening) (hne : x ≠ v[j])
-    (hverify : S.verify (S.commit v).1 j x π = true) : Collision H :=
-  have hHonest : S.verify (S.commit v).1 j v[j] (S.prove (S.commit v).2 j) = true :=
-    sec.correctness v j
-  sec.position_binding (S.commit v).1 j v[j] x (S.prove (S.commit v).2 j) π hne.symm hHonest hverify
+def weakPositionBinding (sec : CorrectAndSecure H S) : WeakPositionBinding H S where
+  weak_position_binding v j x π hne hverify :=
+    let c := (S.commit v).1
+    let ad := (S.commit v).2
+    have hHonest : S.verify c j v[j] (S.prove ad j) = true := sec.correctness v j
+    sec.position_binding c j v[j] x (S.prove ad j) π hne.symm hHonest hverify
 
 private def findDiffAux [DecidableEq α] {n : Nat} (v₁ v₂ : Vector α n) (k : Nat) (hk : k ≤ n)
     (hprev : ∀ i : Fin n, i.val < k → v₁[i] = v₂[i]) (hne : v₁ ≠ v₂) :
@@ -170,20 +169,21 @@ private def findDiffAux [DecidableEq α] {n : Nat} (v₁ v₂ : Vector α n) (k 
 termination_by n - k
 
 /--
-  **Commitment binding (generic):** for *any* correct, strongly position-binding VC,
-  two distinct vectors `v₁ ≠ v₂` with the same commitment constructively yield
-  a collision in `H`.
+  **Commitment binding (generic):** any `CorrectAndSecure` VC satisfies
+  `Spec.CommitmentBinding` (assuming decidable equality on vector elements).
 -/
-def commitmentBinding [DecidableEq α] (sec : CorrectAndSecure H S) (v₁ v₂ : Vector α n)
-    (hne : v₁ ≠ v₂) (hcomm : (S.commit v₁).1 = (S.commit v₂).1) : Collision H :=
-  let ⟨j, hdiff⟩ := findDiffAux v₁ v₂ 0 (Nat.zero_le n) (fun _ h => absurd h (Nat.not_lt_zero _)) hne
-  have hv₁ : S.verify (S.commit v₁).1 j v₁[j] (S.prove (S.commit v₁).2 j) = true :=
-    sec.correctness v₁ j
-  have hv₂ : S.verify (S.commit v₁).1 j v₂[j] (S.prove (S.commit v₂).2 j) = true := by
-    rw [hcomm]
-    exact sec.correctness v₂ j
-  sec.position_binding (S.commit v₁).1 j v₁[j] v₂[j]
-    (S.prove (S.commit v₁).2 j) (S.prove (S.commit v₂).2 j) hdiff hv₁ hv₂
+def commitmentBinding [DecidableEq α] (sec : CorrectAndSecure H S) : CommitmentBinding H S where
+  commitment_binding v₁ v₂ hne hcomm :=
+    let ⟨j, hdiff⟩ := findDiffAux v₁ v₂ 0 (Nat.zero_le n) (fun _ h => absurd h (Nat.not_lt_zero _)) hne
+    let c₁ := (S.commit v₁).1
+    let ad₁ := (S.commit v₁).2
+    let ad₂ := (S.commit v₂).2
+    have hv₁ : S.verify c₁ j v₁[j] (S.prove ad₁ j) = true := sec.correctness v₁ j
+    have hv₂ : S.verify c₁ j v₂[j] (S.prove ad₂ j) = true := by
+      dsimp only [c₁]
+      rw [hcomm]
+      exact sec.correctness v₂ j
+    sec.position_binding c₁ j v₁[j] v₂[j] (S.prove ad₁ j) (S.prove ad₂ j) hdiff hv₁ hv₂
 
 end GenericConsequences
 

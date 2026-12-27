@@ -47,7 +47,8 @@ private def vecA : Vector Nat (2 ^ 2) := #v[1, 2, 3, 4]
 private def vecB : Vector Nat (2 ^ 2) := #v[17, 2, 3, 4]
 
 private def demoCollision : Collision toyHash :=
-  Merkle.Proofs.commitmentBinding (verified 2 toyHash) vecA vecB (by decide) (by decide)
+  (Merkle.Proofs.commitmentBinding (verified 2 toyHash)).commitment_binding
+    vecA vecB (by decide) (by decide)
 
 #guard demoCollision.x = .leaf 1
 #guard demoCollision.y = .leaf 17

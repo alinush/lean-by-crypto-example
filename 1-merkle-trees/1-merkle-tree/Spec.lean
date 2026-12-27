@@ -69,4 +69,36 @@ structure CorrectAndSecure {α : Type} {n : Nat}
       S.verify c j x₂ π₂ = true →
       Collision H
 
+/--
+  **Weak position binding:** opening an *honestly-generated* commitment `c`
+  (from `S.commit v`) at position `j` to any value `x ≠ v[j]` constructively
+  yields a collision in `H`.
+-/
+structure WeakPositionBinding {α : Type} {n : Nat}
+    {Commitment AuthData Opening HashInput Digest : Type}
+    (H : HashInput → Digest)
+    (S : Scheme α n Commitment AuthData Opening) where
+  weak_position_binding :
+    ∀ (v : Vector α n) (j : Fin n) (x : α) (π : Opening),
+      x ≠ v[j] →
+      let (c, _) := S.commit v
+      S.verify c j x π = true →
+      Collision H
+
+/--
+  **Commitment binding:** finding two distinct vectors `v₁ ≠ v₂` that produce
+  the same commitment constructively yields a collision in `H`.
+-/
+structure CommitmentBinding {α : Type} {n : Nat}
+    {Commitment AuthData Opening HashInput Digest : Type}
+    (H : HashInput → Digest)
+    (S : Scheme α n Commitment AuthData Opening) where
+  commitment_binding :
+    ∀ (v₁ v₂ : Vector α n),
+      v₁ ≠ v₂ →
+      let (c₁, _) := S.commit v₁
+      let (c₂, _) := S.commit v₂
+      c₁ = c₂ →
+      Collision H
+
 end VectorCommitment.Spec
