@@ -108,8 +108,10 @@ def recomputeRoot {d : Nat} (j : Fin (2 ^ d)) (x : α) (π : MerklePath Digest d
   | 0, _, .nil => H (.leaf x)
   | d + 1, j, .cons sib rest =>
       if h : j.val < 2 ^ d then
+        -- j is in the left half: recompute left child at j, pair with right sibling sib
         H (.node (recomputeRoot ⟨j.val, h⟩ x rest) sib)
       else
+        -- j is in the right half: pair left sibling sib with recomputed right child at j - 2^d
         H (.node sib (recomputeRoot (rightSubIndex j h) x rest))
 
 /-- `VC.Verify`: recompute the root from `(j, x, π)` and compare against commitment `c`. -/
