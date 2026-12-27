@@ -91,8 +91,7 @@ def commit (d : Nat) (v : Vector α (2 ^ d)) : Digest × PerfectMerkleTree α Di
   (t.digest, t)
 
 /-- `VC.Prove`: extract the `d` sibling digests along the path to index `j`. -/
-def prove {d : Nat} (t : PerfectMerkleTree α Digest d) (j : Fin (2 ^ d))
-    : MerklePath Digest d :=
+def prove {d : Nat} (t : PerfectMerkleTree α Digest d) (j : Fin (2 ^ d)) : MerklePath Digest d :=
   match d, t, j with
   | 0, .leaf _ _, _ => .nil
   | d + 1, .node _ l r, j =>
@@ -104,8 +103,7 @@ def prove {d : Nat} (t : PerfectMerkleTree α Digest d) (j : Fin (2 ^ d))
         .cons l.digest (prove r (rightSubIndex j h))
 
 /-- Recompute the candidate root digest from position `j`, leaf `x`, and Merkle path `π`. -/
-def recomputeRoot {d : Nat} (j : Fin (2 ^ d)) (x : α) (π : MerklePath Digest d)
-    : Digest :=
+def recomputeRoot {d : Nat} (j : Fin (2 ^ d)) (x : α) (π : MerklePath Digest d) : Digest :=
   match d, j, π with
   | 0, _, .nil => H (.leaf x)
   | d + 1, j, .cons sib rest =>
