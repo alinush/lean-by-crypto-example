@@ -17,21 +17,23 @@ open Merkle.Construction
 
 /-! ### Part A: Merkle VC satisfies `Spec.CorrectAndSecure` -/
 
+private theorem leftHalf_get {α : Type} {d : Nat} (v : Vector α (2 ^ (d + 1)))
+    (j : Fin (2 ^ (d + 1))) (h : j.val < 2 ^ d) :
+    (leftHalf v)[(⟨j.val, h⟩ : Fin (2 ^ d))] = v[j] := by
+  simp [leftHalf]
+
+private theorem rightHalf_get {α : Type} {d : Nat} (v : Vector α (2 ^ (d + 1)))
+    (j : Fin (2 ^ (d + 1))) (h : ¬ j.val < 2 ^ d) :
+    (rightHalf v)[rightSubIndex j h] = v[j] := by
+  have hadd : 2 ^ d + (j.val - 2 ^ d) = j.val := by omega
+  simp [rightHalf, rightSubIndex, hadd]
+
 section MerkleCorrectness
 
 -- Prepends implicit `{α Digest : Type}` to every theorem in this section that uses them
 variable {α Digest : Type}
 -- Prepends explicit `(H : ...)` to every theorem in this section that uses `H`
 variable (H : MerkleHashInput α Digest → Digest)
-
-private theorem leftHalf_get {d : Nat} (v : Vector α (2 ^ (d + 1))) (j : Fin (2 ^ (d + 1)))
-    (h : j.val < 2 ^ d) : (leftHalf v)[(⟨j.val, h⟩ : Fin (2 ^ d))] = v[j] := by
-  simp [leftHalf]
-
-private theorem rightHalf_get {d : Nat} (v : Vector α (2 ^ (d + 1))) (j : Fin (2 ^ (d + 1)))
-    (h : ¬ j.val < 2 ^ d) : (rightHalf v)[rightSubIndex j h] = v[j] := by
-  have hadd : 2 ^ d + (j.val - 2 ^ d) = j.val := by omega
-  simp [rightHalf, rightSubIndex, hadd]
 
 private theorem recomputeRoot_prove (d : Nat) (v : Vector α (2 ^ d)) (j : Fin (2 ^ d)) :
     recomputeRoot H j v[j] (prove (buildTree H d v) j) = (buildTree H d v).digest := by
