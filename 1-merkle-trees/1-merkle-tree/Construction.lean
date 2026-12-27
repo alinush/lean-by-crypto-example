@@ -92,8 +92,10 @@ def prove : {d : Nat} → PerfectMerkleTree α Digest d → Fin (2 ^ d) → Merk
   | 0, .leaf _ _, _ => .nil
   | d + 1, .node _ l r, j =>
       if h : j.val < 2 ^ d then
+        -- j is in the left half: record right subtree's digest and recurse left
         .cons r.digest (prove l ⟨j.val, h⟩)
       else
+        -- j is in the right half: record left subtree's digest and recurse right
         .cons l.digest (prove r (rightSubIndex j h))
 
 /-- Recompute the candidate root digest from position `j`, leaf `x`, and Merkle path `π`. -/
