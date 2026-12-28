@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Cross-platform dependency installer for lean-by-crypto-example.
+# Cross-platform dependency installer for leaning-through-crypto.
 # Works on macOS (including default bash 3.2) and Linux.
 # Installs elan (the Lean 4 toolchain manager), which provides `lean` and `lake`.
 

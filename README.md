@@ -1,6 +1,6 @@
-# lean-by-crypto-example
+# leaning-through-crypto
 
-Companion Lean 4 formalizations for the blog series **"Learning Lean by formalizing cryptography"** on [alinush.github.io](https://alinush.github.io/).
+Companion Lean 4 formalizations for the blog series **"Lea(r)ning through cryptography"** on [alinush.github.io](https://alinush.github.io/).
 
 ## Setup
 

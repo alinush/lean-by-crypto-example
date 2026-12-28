@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Verify Lean 4 examples in lean-by-crypto-example.
+# Verify Lean 4 examples in leaning-through-crypto.
 # Compatible with macOS default bash 3.2 and Linux bash.
 #
 # Usage:
